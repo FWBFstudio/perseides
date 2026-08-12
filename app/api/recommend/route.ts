@@ -11,7 +11,7 @@ import {
 } from "@/lib/providers/weather";
 import { scoreSpot } from "@/lib/scoring";
 import { skyRank } from "@/lib/sky-quality";
-import { buildRecommendations, selectSpots } from "@/lib/recommend";
+import { buildRecommendations, decide } from "@/lib/recommend";
 import type { RecommendResponse, SpotResult } from "@/types";
 
 export const runtime = "nodejs";
@@ -61,23 +61,22 @@ export async function POST(request: Request) {
         meanCloudCover: Math.round(weather.meanCloudCover),
         totalPrecipitation: +weather.totalPrecipitation.toFixed(1),
       },
-      scoring: scoreSpot(light, weather, candidate.distanceKm),
+      scoring: scoreSpot(light, weather),
     };
   });
 
   const current = results[0];
-  const ranked = results
-    .slice(1)
-    .sort(
-      (a, b) => b.scoring.score - a.scoring.score || a.distanceKm - b.distanceKm
-    );
-
-  const picks = selectSpots(ranked, current);
-  const recommendations = await buildRecommendations({ lat, lon }, picks, current);
+  const selection = decide(results.slice(1), current);
+  const recommendations = await buildRecommendations(
+    { lat, lon },
+    selection,
+    current
+  );
 
   const response: RecommendResponse = {
+    decision: selection.decision,
     current: {
-      score: current.scoring.score,
+      quality: current.scoring.quality,
       skyRank: skyRank(current.light.mpsas > 0 ? current.light : null),
       light: current.light,
       weather: current.weather,

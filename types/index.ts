@@ -25,11 +25,10 @@ export interface NightWeather {
 }
 
 export interface SpotScore {
-  /** Score global 0–100. */
-  score: number;
+  /** Qualité d'observation intrinsèque 0–100 (pollution lumineuse + météo, sans distance). */
+  quality: number;
   lightScore: number;
   skyScore: number;
-  distanceScore: number;
 }
 
 export interface SpotResult extends Candidate {
@@ -52,7 +51,10 @@ export interface Destination extends Coordinates {
   mpsas: number | null;
 }
 
-export type RecommendationRole = "best" | "darkest" | "closest";
+export type RecommendationRole = "balanced" | "nearby" | "best_sky";
+
+/** Décision globale : se déplacer, ou rester sur place (STAY réel). */
+export type Decision = "stay" | "move";
 
 export interface Recommendation {
   role: RecommendationRole;
@@ -65,7 +67,10 @@ export interface Recommendation {
   light: LightPollutionSample;
   /** Rang de qualité du ciel (0 pire → 6 meilleur, -1 inconnu). */
   skyRank: number;
-  score: number;
+  /** Qualité d'observation du lieu, 0–100. */
+  quality: number;
+  /** Valeur du trajet : "strong" = ça vaut clairement le trajet, "fair" = gain net. */
+  worthiness: "strong" | "fair";
   /**
    * Rapport de luminance du fond de ciel vs position actuelle
    * (10^(0.4·Δmpsas)), présent uniquement si ≥ 1.5.
@@ -74,14 +79,16 @@ export interface Recommendation {
 }
 
 export interface CurrentPosition {
-  score: number;
+  quality: number;
   skyRank: number;
   light: LightPollutionSample;
   weather: NightWeather;
 }
 
 export interface RecommendResponse {
+  decision: Decision;
   current: CurrentPosition;
+  /** decision "stay" : au plus 1 carte d'information (best_sky) ; "move" : 1–3 rôles distincts. */
   recommendations: Recommendation[];
   analyzedCount: number;
   nightWindow: { start: string; end: string };

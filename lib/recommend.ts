@@ -1,6 +1,6 @@
 import type {
-  Candidate,
   Coordinates,
+  Decision,
   Recommendation,
   RecommendationRole,
   SpotResult,
@@ -10,16 +10,60 @@ import { getDrivingMinutes } from "@/lib/providers/routing";
 import { skyRank } from "@/lib/sky-quality";
 
 /**
- * Sélection des recommandations : plutôt que trois cartes presque identiques,
- * chaque proposition a un rôle distinct et une raison d'exister :
- * - best   : meilleur équilibre ciel / météo / trajet (score global max) ;
- * - darkest: ciel nettement plus sombre que le meilleur équilibre (≥ +0.25 mag),
- *            pour qui accepte de rouler davantage ;
- * - closest: amélioration réelle (≥ +8 points vs position actuelle) à moins de
- *            15 km, pour un trajet minimal.
- * Un rôle est omis s'il n'apporte rien de distinct : mieux vaut 1 ou 2
- * recommandations claires que 3 clones.
+ * Sprint 3.1 — la question n'est plus « quel est le meilleur ciel ? » mais
+ * « est-ce que ça vaut le déplacement ? ».
+ *
+ * Deux notions séparées :
+ * - qualité d'observation (scoring.ts) : pollution lumineuse + météo, 0–100 ;
+ * - valeur du déplacement : le gain de qualité justifie-t-il les minutes de
+ *   route ?
+ *
+ * Heuristique des minutes justifiées (non linéaire) :
+ *   justified = gain × k(qualité actuelle) [+ bonus palier]
+ * où k décroît quand la position actuelle est déjà bonne — rendements
+ * décroissants : passer d'un ciel urbain à un ciel sombre justifie une vraie
+ * route, gratter quelques points depuis un excellent ciel n'en justifie pas.
+ *   k = 2.2 (qualité < 40) · 1.6 (< 65) · 1.0 (< 80) · 0.6 (≥ 80)
+ * Bonus palier : +15 min si le candidat fait sauter ≥ 2 rangs de ciel pour
+ * atteindre au moins « ciel sombre » (rang 4) — voir la Voie lactée pour la
+ * première fois vaut plus que la même différence en points.
+ *
+ * Un candidat vaut le déplacement si justified ≥ minutes estimées ET gain ≥ 8.
+ * Si aucun candidat ne vaut le déplacement → décision STAY : la position
+ * actuelle EST la recommandation (avec, à titre d'information, le meilleur
+ * ciel atteignable si son fond de ciel est ≥ 2× plus sombre).
  */
+
+/** Minutes de route estimées avant l'appel OSRM (~55 km/h + départ). */
+function estimateMinutes(km: number): number {
+  return Math.round(5 + km * 1.1);
+}
+
+function coefficient(currentQuality: number): number {
+  if (currentQuality >= 80) return 0.6;
+  if (currentQuality >= 65) return 1.0;
+  if (currentQuality >= 40) return 1.6;
+  return 2.2;
+}
+
+interface Assessed {
+  spot: SpotResult;
+  gain: number;
+  estMinutes: number;
+  justified: number;
+  /** Marge de justification : justified − estMinutes (> 0 = ça vaut le coup). */
+  margin: number;
+}
+
+function assess(spot: SpotResult, current: SpotResult): Assessed {
+  const gain = spot.scoring.quality - current.scoring.quality;
+  const estMinutes = estimateMinutes(spot.distanceKm);
+  const currentRank = skyRank(current.light.mpsas > 0 ? current.light : null);
+  const candidateRank = skyRank(spot.light.mpsas > 0 ? spot.light : null);
+  let justified = Math.max(0, gain) * coefficient(current.scoring.quality);
+  if (candidateRank >= 4 && candidateRank - currentRank >= 2) justified += 15;
+  return { spot, gain, estMinutes, justified, margin: justified - estMinutes };
+}
 
 function haversineKm(a: Coordinates, b: Coordinates): number {
   const R = 6371;
@@ -33,36 +77,76 @@ function haversineKm(a: Coordinates, b: Coordinates): number {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-function samePlace(a: Candidate, b: Candidate): boolean {
+function samePlace(a: SpotResult, b: SpotResult): boolean {
   return haversineKm(a, b) < 3;
 }
 
-export function selectSpots(
-  ranked: SpotResult[],
-  current: SpotResult
-): { role: RecommendationRole; spot: SpotResult }[] {
-  const best = ranked[0];
-  if (!best) return [];
-  const picks: { role: RecommendationRole; spot: SpotResult }[] = [
-    { role: "best", spot: best },
-  ];
+/** Élimination des dominés : un spot aussi loin ou plus mais pas meilleur. */
+function paretoFront(assessed: Assessed[]): Assessed[] {
+  return assessed.filter(
+    (a) =>
+      !assessed.some(
+        (b) =>
+          b !== a &&
+          b.estMinutes <= a.estMinutes &&
+          b.spot.scoring.quality >= a.spot.scoring.quality &&
+          (b.estMinutes < a.estMinutes ||
+            b.spot.scoring.quality > a.spot.scoring.quality)
+      )
+  );
+}
 
-  const darkest = [...ranked]
-    .filter((s) => s.light.mpsas > 0 && !samePlace(s, best))
-    .sort((a, b) => b.light.mpsas - a.light.mpsas || a.distanceKm - b.distanceKm)[0];
-  if (darkest && darkest.light.mpsas >= best.light.mpsas + 0.25) {
-    picks.push({ role: "darkest", spot: darkest });
+export interface Selection {
+  decision: Decision;
+  picks: { role: RecommendationRole; assessed: Assessed }[];
+}
+
+export function decide(candidates: SpotResult[], current: SpotResult): Selection {
+  const front = paretoFront(candidates.map((spot) => assess(spot, current)));
+  const worth = front
+    .filter((a) => a.gain >= 8 && a.margin >= 0)
+    .sort((a, b) => b.margin - a.margin);
+
+  if (worth.length === 0) {
+    // STAY. À titre d'information seulement : le meilleur ciel atteignable,
+    // si son fond de ciel est nettement plus sombre (≥ 2×, soit +0.75 mpsas).
+    const darkest = [...front]
+      .filter((a) => a.spot.light.mpsas >= current.light.mpsas + 0.75)
+      .sort((a, b) => b.spot.light.mpsas - a.spot.light.mpsas)[0];
+    return {
+      decision: "stay",
+      picks: darkest ? [{ role: "best_sky", assessed: darkest }] : [],
+    };
   }
 
-  const closest = ranked.find(
-    (s) =>
-      s.distanceKm <= 15 &&
-      s.scoring.score >= current.scoring.score + 8 &&
-      picks.every((p) => !samePlace(p.spot, s))
-  );
-  if (closest) picks.push({ role: "closest", spot: closest });
+  const picks: { role: RecommendationRole; assessed: Assessed }[] = [];
+  const balanced = worth[0];
+  picks.push({ role: "balanced", assessed: balanced });
 
-  return picks;
+  // Option proche : nettement moins de route (≥ 15 min) pour un gain réel.
+  const nearby = worth
+    .filter(
+      (a) =>
+        !samePlace(a.spot, balanced.spot) &&
+        a.estMinutes <= balanced.estMinutes - 15
+    )
+    .sort((a, b) => a.estMinutes - b.estMinutes)[0];
+  if (nearby) picks.push({ role: "nearby", assessed: nearby });
+
+  // Meilleur ciel : nettement plus sombre que le compromis (≥ +0.25 mpsas),
+  // avec une tolérance de justification (on l'assume plus exigeant).
+  const bestSky = front
+    .filter(
+      (a) =>
+        a.spot.light.mpsas >= balanced.spot.light.mpsas + 0.25 &&
+        a.gain >= 8 &&
+        a.justified >= 0.6 * a.estMinutes &&
+        picks.every((p) => !samePlace(p.assessed.spot, a.spot))
+    )
+    .sort((a, b) => b.spot.light.mpsas - a.spot.light.mpsas)[0];
+  if (bestSky) picks.push({ role: "best_sky", assessed: bestSky });
+
+  return { decision: "move", picks };
 }
 
 /**
@@ -83,20 +167,24 @@ export function improvementRatio(
 /** Construit les recommandations finales : destinations réelles + trajets. */
 export async function buildRecommendations(
   user: Coordinates,
-  picks: { role: RecommendationRole; spot: SpotResult }[],
+  selection: Selection,
   current: SpotResult
 ): Promise<Recommendation[]> {
+  const { picks } = selection;
+  if (picks.length === 0) return [];
+
   const destinations = await findDestinations(
-    picks.map(({ spot }) => ({
-      zone: { lat: spot.lat, lon: spot.lon },
-      zoneMpsas: spot.light.mpsas > 0 ? spot.light.mpsas : null,
+    picks.map(({ assessed }) => ({
+      zone: { lat: assessed.spot.lat, lon: assessed.spot.lon },
+      zoneMpsas: assessed.spot.light.mpsas > 0 ? assessed.spot.light.mpsas : null,
     }))
   );
 
   const drivingMinutes = await getDrivingMinutes(user, destinations);
 
-  return picks.map(({ role, spot }, i) => {
+  return picks.map(({ role, assessed }, i) => {
     const destination = destinations[i];
+    const { spot } = assessed;
     // Le ciel affiché est celui du lieu exact quand on le connaît.
     const light =
       destination.mpsas !== null
@@ -110,7 +198,9 @@ export async function buildRecommendations(
       weather: spot.weather,
       light,
       skyRank: skyRank(light.mpsas > 0 ? light : null),
-      score: spot.scoring.score,
+      quality: spot.scoring.quality,
+      // Badge honnête : marge large = « ça vaut le trajet », sinon « gain net ».
+      worthiness: assessed.justified >= 1.4 * assessed.estMinutes ? "strong" : "fair",
       improvementRatio: improvementRatio(
         light.mpsas > 0 ? light.mpsas : null,
         current.light.mpsas

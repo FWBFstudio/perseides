@@ -1,7 +1,11 @@
 import type { LightPollutionSample, NightWeather, SpotScore } from "@/types";
 
 /**
- * Score d'observation V0 — déterministe et lisible.
+ * Qualité d'observation intrinsèque d'un lieu (0–100) — sans la distance.
+ *
+ * Depuis le Sprint 3.1, la distance n'entre plus dans le score : la valeur du
+ * déplacement est une décision séparée (lib/recommend.ts). Le score affiché
+ * mesure uniquement « à quel point ce ciel est bon cette nuit ».
  *
  * Normalisations :
  * - lightScore : luminosité du ciel (mpsas) projetée linéairement entre
@@ -9,18 +13,15 @@ import type { LightPollutionSample, NightWeather, SpotScore } from "@/types";
  *   déjà logarithmique, une projection linéaire y est perceptuellement juste.
  * - skyScore : 1 − nuages moyens/100, moins une pénalité de précipitations
  *   (0.25 par mm cumulé sur la nuit, plafonnée à 0.5).
- * - distanceScore : 1 − distance/60 km (plus proche = mieux).
  */
 
-export const OBSERVATION_SCORE_WEIGHTS = {
-  lightPollution: 0.5,
-  cloudCover: 0.35,
-  distance: 0.15,
+export const QUALITY_WEIGHTS = {
+  lightPollution: 0.6,
+  cloudCover: 0.4,
 } as const;
 
 const MPSAS_WORST = 17.5;
 const MPSAS_BEST = 22.0;
-const MAX_DISTANCE_KM = 60;
 
 function clamp01(x: number): number {
   return Math.min(1, Math.max(0, x));
@@ -28,8 +29,7 @@ function clamp01(x: number): number {
 
 export function scoreSpot(
   light: LightPollutionSample | null,
-  weather: NightWeather,
-  distanceKm: number
+  weather: NightWeather
 ): SpotScore {
   // Sans donnée de pollution lumineuse, on suppose un ciel médiocre plutôt
   // que d'avantager artificiellement le point.
@@ -38,14 +38,12 @@ export function scoreSpot(
   const lightScore = clamp01((mpsas - MPSAS_WORST) / (MPSAS_BEST - MPSAS_WORST));
   const precipPenalty = Math.min(0.5, weather.totalPrecipitation * 0.25);
   const skyScore = clamp01(1 - weather.meanCloudCover / 100 - precipPenalty);
-  const distanceScore = clamp01(1 - distanceKm / MAX_DISTANCE_KM);
 
-  const score = Math.round(
+  const quality = Math.round(
     100 *
-      (OBSERVATION_SCORE_WEIGHTS.lightPollution * lightScore +
-        OBSERVATION_SCORE_WEIGHTS.cloudCover * skyScore +
-        OBSERVATION_SCORE_WEIGHTS.distance * distanceScore)
+      (QUALITY_WEIGHTS.lightPollution * lightScore +
+        QUALITY_WEIGHTS.cloudCover * skyScore)
   );
 
-  return { score, lightScore, skyScore, distanceScore };
+  return { quality, lightScore, skyScore };
 }

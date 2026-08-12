@@ -37,7 +37,12 @@ export interface Strings {
   cityNotFound: string;
   citySearchFailed: string;
   analysisFailed: string;
-  roleTitles: { best: string; darkest: string; closest: string };
+  roleTitles: { balanced: string; nearby: string; best_sky: string };
+  worthBadges: { strong: string; fair: string };
+  stayTitle: string;
+  stayBodyExcellent: string;
+  stayBodyLimited: string;
+  stayAltNote: string;
   goThere: string;
   labelSky: string;
   labelWeather: string;
@@ -79,10 +84,18 @@ const fr: Strings = {
   citySearchFailed: "Recherche de la ville impossible. Réessaie.",
   analysisFailed: "L'analyse du ciel a échoué. Réessaie dans un instant.",
   roleTitles: {
-    best: "Ton meilleur spot ce soir",
-    darkest: "Ciel le plus sombre",
-    closest: "Option proche",
+    balanced: "Ton meilleur spot ce soir",
+    nearby: "Option proche",
+    best_sky: "Ciel le plus sombre",
   },
+  worthBadges: { strong: "Ça vaut le trajet", fair: "Gain net" },
+  stayTitle: "Tu es déjà au bon endroit",
+  stayBodyExcellent:
+    "Ton ciel est très bon ce soir. Les spots analysés autour de toi n'apportent pas assez d'amélioration pour justifier le trajet.",
+  stayBodyLimited:
+    "Aucun spot autour de toi n'améliore assez les conditions pour justifier le trajet ce soir.",
+  stayAltNote:
+    "Seulement si tu veux le ciel le plus sombre — le déplacement n'est pas indispensable ce soir.",
   goThere: "Y aller",
   labelSky: "Qualité du ciel",
   labelWeather: "Météo",
@@ -150,10 +163,18 @@ const en: Strings = {
   citySearchFailed: "City lookup failed. Please try again.",
   analysisFailed: "Sky analysis failed. Please try again in a moment.",
   roleTitles: {
-    best: "Your best spot tonight",
-    darkest: "Darkest sky",
-    closest: "Closest option",
+    balanced: "Your best spot tonight",
+    nearby: "Nearby option",
+    best_sky: "Darkest sky",
   },
+  worthBadges: { strong: "Worth the drive", fair: "Clear improvement" },
+  stayTitle: "You're already in a great spot",
+  stayBodyExcellent:
+    "Your sky is very good tonight. The spots around you don't improve conditions enough to justify the drive.",
+  stayBodyLimited:
+    "No spot around you improves conditions enough to justify the drive tonight.",
+  stayAltNote:
+    "Only if you want the darkest possible sky — the drive isn't necessary tonight.",
   goThere: "Get directions",
   labelSky: "Sky quality",
   labelWeather: "Weather",

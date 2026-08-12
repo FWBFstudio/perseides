@@ -241,9 +241,14 @@ function BestCard({ reco, t }: { reco: Recommendation; t: Strings }) {
 
   return (
     <article className="w-full rounded-3xl border border-white/12 bg-surface/60 px-6 py-6 text-left">
-      <p className="text-[0.62rem] tracking-[0.2em] text-accent/90 uppercase">
-        {t.roleTitles.best}
-      </p>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[0.62rem] tracking-[0.2em] text-accent/90 uppercase">
+          {t.roleTitles.balanced}
+        </p>
+        <p className="shrink-0 text-[0.58rem] tracking-[0.14em] text-muted uppercase">
+          {t.worthBadges[reco.worthiness]}
+        </p>
+      </div>
 
       <h3 className="mt-2 text-[1.7rem] leading-tight font-light text-foreground">
         {name}
@@ -255,11 +260,11 @@ function BestCard({ reco, t }: { reco: Recommendation; t: Strings }) {
       <div className="mt-5 flex items-end justify-between gap-4">
         <div>
           <span className="text-[3.25rem] leading-none font-extralight tracking-tight text-moon tabular-nums">
-            {reco.score}
+            {reco.quality}
           </span>
           <span className="ml-1 text-sm text-muted">/100</span>
           <p className="mt-1.5 text-[0.62rem] tracking-[0.16em] text-muted uppercase">
-            {t.conditions(reco.score)}
+            {t.conditions(reco.quality)}
           </p>
         </div>
         {reco.improvementRatio !== null && (
@@ -308,7 +313,15 @@ function BestCard({ reco, t }: { reco: Recommendation; t: Strings }) {
   );
 }
 
-function AltCard({ reco, t }: { reco: Recommendation; t: Strings }) {
+function AltCard({
+  reco,
+  t,
+  note,
+}: {
+  reco: Recommendation;
+  t: Strings;
+  note?: string;
+}) {
   const { destination } = reco;
   const name = destinationName(destination, t);
   const skyLabel = reco.skyRank >= 0 ? t.skyLabels[reco.skyRank] : t.skyUnknown;
@@ -320,7 +333,7 @@ function AltCard({ reco, t }: { reco: Recommendation; t: Strings }) {
           {t.roleTitles[reco.role]}
         </p>
         <p className="shrink-0 text-lg font-light text-foreground tabular-nums">
-          {reco.score}
+          {reco.quality}
           <span className="ml-0.5 text-[0.65rem] text-muted">/100</span>
         </p>
       </div>
@@ -335,12 +348,60 @@ function AltCard({ reco, t }: { reco: Recommendation; t: Strings }) {
         {reco.distanceKm} km
         {reco.drivingMinutes !== null && ` · ≈ ${reco.drivingMinutes} min`}
       </p>
+      {note && (
+        <p className="mt-2 text-xs leading-relaxed text-muted/70">{note}</p>
+      )}
       <a
         href={navigationUrl(destination, name)}
         className="mt-3 inline-block text-sm tracking-[0.04em] text-accent/90 underline-offset-4 transition-colors hover:text-accent"
       >
         {t.goThere} →
       </a>
+    </article>
+  );
+}
+
+function StayCard({ data, t }: { data: RecommendResponse; t: Strings }) {
+  const { current } = data;
+  const skyLabel =
+    current.skyRank >= 0 ? t.skyLabels[current.skyRank] : t.skyUnknown;
+
+  return (
+    <article className="w-full rounded-3xl border border-white/12 bg-surface/60 px-6 py-6 text-left">
+      <p className="text-[0.62rem] tracking-[0.2em] text-accent/90 uppercase">
+        {t.stayTitle}
+      </p>
+
+      <div className="mt-4">
+        <span className="text-[3.25rem] leading-none font-extralight tracking-tight text-moon tabular-nums">
+          {current.quality}
+        </span>
+        <span className="ml-1 text-sm text-muted">/100</span>
+        <p className="mt-1.5 text-[0.62rem] tracking-[0.16em] text-muted uppercase">
+          {t.conditions(current.quality)}
+        </p>
+      </div>
+
+      <p className="mt-4 text-sm leading-relaxed text-muted">
+        {current.quality >= 65 ? t.stayBodyExcellent : t.stayBodyLimited}
+      </p>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/8 pt-5">
+        <Module
+          label={t.labelSky}
+          value={skyLabel}
+          detail={
+            current.light.mpsas > 0
+              ? `${String(current.light.mpsas).replace(".", ",")} mag/arcsec²`
+              : undefined
+          }
+        />
+        <Module
+          label={t.labelWeather}
+          value={t.cloudLabel(current.weather.meanCloudCover)}
+          detail={t.cloudDetail(current.weather.meanCloudCover)}
+        />
+      </div>
     </article>
   );
 }
@@ -354,13 +415,20 @@ function Results({
   t: Strings;
   onReset: () => void;
 }) {
-  const [best, ...others] = data.recommendations ?? [];
+  const recos = data.recommendations ?? [];
+  const stay = data.decision === "stay";
+  const best = stay ? undefined : recos[0];
+  const others = stay ? recos : recos.slice(1);
   const currentSky =
     data.current.skyRank >= 0 ? t.skyLabels[data.current.skyRank] : t.skyUnknown;
 
   return (
     <div className="flex w-full max-w-md flex-col items-center gap-4 pb-10">
-      {best ? (
+      {stay ? (
+        <div className="text-reveal w-full [animation-delay:0.05s]">
+          <StayCard data={data} t={t} />
+        </div>
+      ) : best ? (
         <div className="text-reveal w-full [animation-delay:0.05s]">
           <BestCard reco={best} t={t} />
         </div>
@@ -373,22 +441,24 @@ function Results({
           className="text-reveal w-full"
           style={{ animationDelay: `${0.25 + i * 0.15}s` }}
         >
-          <AltCard reco={reco} t={t} />
+          <AltCard reco={reco} t={t} note={stay ? t.stayAltNote : undefined} />
         </div>
       ))}
 
-      <div className="text-reveal mt-1 w-full px-2 text-left [animation-delay:0.6s]">
-        <p className="text-[0.58rem] tracking-[0.18em] text-muted/70 uppercase">
-          {t.currentTitle}
-        </p>
-        <p className="mt-1 text-sm text-muted">
-          {t.currentLine(
-            data.current.score,
-            currentSky,
-            data.current.weather.meanCloudCover
-          )}
-        </p>
-      </div>
+      {!stay && (
+        <div className="text-reveal mt-1 w-full px-2 text-left [animation-delay:0.6s]">
+          <p className="text-[0.58rem] tracking-[0.18em] text-muted/70 uppercase">
+            {t.currentTitle}
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            {t.currentLine(
+              data.current.quality,
+              currentSky,
+              data.current.weather.meanCloudCover
+            )}
+          </p>
+        </div>
+      )}
 
       <p className="mt-2 max-w-[22rem] text-center text-[0.6rem] leading-relaxed text-muted/50">
         {t.analyzedFooter(data.analyzedCount)} · {data.sources.weather} ·{" "}
