@@ -68,7 +68,7 @@ export const TRIP_VALUE_HEURISTICS = {
     /** Le POI résolu ne doit pas dégrader le ciel (mpsas ≥ actuel − 0.15). */
     maxDestSkyLoss: 0.15,
     /** Nombre de zones candidates résolues (la première avec POI ouvert gagne). */
-    candidates: 2,
+    candidates: 1,
   },
   /** Badge « ça vaut le trajet » : justification ≥ 1.4 × minutes. */
   strongWorthFactor: 1.4,
