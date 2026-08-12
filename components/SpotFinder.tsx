@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useState } from "react";
 import type {
   Destination,
@@ -678,6 +679,13 @@ function Results({
           </div>
         </section>
       )}
+
+      <Link
+        href="/how-it-works"
+        className="pressable text-reveal mt-2 rounded px-3 py-3.5 text-center text-[0.72rem] tracking-[0.04em] text-muted underline decoration-muted/30 underline-offset-4 hover:text-foreground hover:decoration-muted [animation-delay:0.5s]"
+      >
+        {t.howItWorksLink}
+      </Link>
 
       <p className="mt-2 max-w-[22rem] text-center text-[0.6rem] leading-relaxed text-muted/50">
         {t.analyzedFooter(data.analyzedCount)} · {data.sources.weather} ·{" "}

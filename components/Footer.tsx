@@ -53,6 +53,12 @@ export default function Footer({ lang }: { lang: Lang }) {
         </a>
       ))}
       <Link
+        href="/how-it-works"
+        className="pressable rounded px-1.5 py-2 text-[0.62rem] tracking-[0.12em] text-muted/40 underline-offset-2 hover:text-muted"
+      >
+        {t.howItWorksShort}
+      </Link>
+      <Link
         href="/privacy"
         className="pressable rounded px-1.5 py-2 text-[0.62rem] tracking-[0.12em] text-muted/40 underline-offset-2 hover:text-muted"
       >

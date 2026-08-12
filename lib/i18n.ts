@@ -43,6 +43,8 @@ export interface Strings {
   decisionWorthTrip: string;
   stayGoodBody: string;
   stayLimitedBody: string;
+  howItWorksLink: string;
+  howItWorksShort: string;
   moreOptions: string;
   moreOptionsHint: string;
   gainTitle: string;
@@ -165,6 +167,8 @@ const fr: Strings = {
   decisionWorthTrip: "Ça vaut le trajet",
   stayGoodBody: "Ton secteur offre déjà d'excellentes conditions. Aucun déplacement ne se justifie.",
   stayLimitedBody: "Les conditions sont limitées cette nuit, et aucun déplacement analysé ne les améliore assez pour valoir le trajet.",
+  howItWorksLink: "Comment Perseides choisit ce lieu ?",
+  howItWorksShort: "Comment ça marche",
   moreOptions: "Autres options",
   moreOptionsHint: "Facultatif. La recommandation ci-dessus suffit.",
   gainTitle: "Ce que tu gagnes",
@@ -324,6 +328,8 @@ const en: Strings = {
   decisionWorthTrip: "Worth the drive",
   stayGoodBody: "Your area already offers excellent conditions. No trip is worth making.",
   stayLimitedBody: "Conditions are limited tonight, and no analyzed trip improves them enough to be worth it.",
+  howItWorksLink: "How does Perseides choose this place?",
+  howItWorksShort: "How it works",
   moreOptions: "Other options",
   moreOptionsHint: "Optional. The recommendation above is enough.",
   gainTitle: "What you gain",
