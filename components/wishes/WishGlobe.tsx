@@ -32,7 +32,46 @@ interface WishGlobeProps {
   reducedMotion: boolean;
 }
 
-const DOT_COLOR = { r: 162, g: 212, b: 226 };
+const DOT_COLOR = { r: 176, g: 222, b: 234 };
+
+/**
+ * Réglages visuels par famille d'écran.
+ *
+ * Le globe disparaissait sur mobile réel pour une raison de rendu, pas de
+ * couleur : la taille des points était dérivée du rayon en pixels CANVAS
+ * (radius / 220). Sur un iPhone (petit rayon CSS, dpr 2 ou 3), cela donnait
+ * des points de 0,7 à 0,9 px CSS, donc sous-pixel : le navigateur étalait
+ * leur alpha par antialiasing et la luminosité perçue chutait de moitié.
+ * La taille est désormais exprimée en pixels CSS puis convertie via le dpr,
+ * et les coordonnées sont arrondies pour éviter tout étalement.
+ */
+const GLOBE_VISUALS = {
+  mobile: {
+    radiusWidthRatio: 0.53,
+    radiusHeightRatio: 0.54,
+    dotSizeCss: 1.75,
+    frontBase: 0.34,
+    frontDepth: 0.62,
+    backBrightness: 0.1,
+    haloIntensity: 0.58,
+    spotHalo: 0.6,
+    connectorAlpha: 0.95,
+  },
+  desktop: {
+    radiusWidthRatio: 0.46,
+    radiusHeightRatio: 0.52,
+    dotSizeCss: 1.65,
+    frontBase: 0.26,
+    frontDepth: 0.64,
+    backBrightness: 0.08,
+    haloIntensity: 0.5,
+    spotHalo: 0.5,
+    connectorAlpha: 0.85,
+  },
+} as const;
+
+/** Un écran étroit est traité comme mobile, quel que soit son dpr. */
+const MOBILE_MAX_CSS_WIDTH = 768;
 const BASE_SPIN = 0.0032; // rad/s — dérive propre, très lente
 /**
  * Convergence vers la cible exprimée par SECONDE, pas par frame : quand
@@ -89,12 +128,25 @@ export default function WishGlobe({
     let lastTime = performance.now();
 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
+    let visuals: (typeof GLOBE_VISUALS)[keyof typeof GLOBE_VISUALS] =
+      GLOBE_VISUALS.desktop;
+    let dotPx = 2;
 
     function resize() {
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
       canvas.width = Math.round(rect.width * dpr);
       canvas.height = Math.round(rect.height * dpr);
+      visuals =
+        rect.width <= MOBILE_MAX_CSS_WIDTH
+          ? GLOBE_VISUALS.mobile
+          : GLOBE_VISUALS.desktop;
+      // Taille définie en pixels CSS, convertie en pixels canvas : jamais
+      // sous-pixel, quelle que soit la densité de l'écran. On n'arrondit
+      // qu'au-delà de dpr 1, où l'alignement sur la grille physique rend les
+      // points plus nets ; en dpr 1 l'arrondi les épaissirait inutilement.
+      const raw = visuals.dotSizeCss * dpr;
+      dotPx = dpr >= 2 ? Math.max(1, Math.round(raw)) : Math.max(1, raw);
     }
     resize();
     const observer = new ResizeObserver(resize);
@@ -138,7 +190,10 @@ export default function WishGlobe({
       const h = canvas.height;
       const cx = w / 2;
       const cy = h / 2;
-      const radius = Math.min(w * 0.48, h * 0.52);
+      const radius = Math.min(
+        w * visuals.radiusWidthRatio,
+        h * visuals.radiusHeightRatio
+      );
 
       emergence = Math.min(1, emergence + dt / 2.2);
       const spin = reducedMotion ? BASE_SPIN * 0.15 : BASE_SPIN;
@@ -163,7 +218,10 @@ export default function WishGlobe({
 
       // Halo d'émergence — le globe sort de l'obscurité.
       const glow = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 1.35);
-      glow.addColorStop(0, `rgba(28, 50, 64, ${0.5 * emergence})`);
+      glow.addColorStop(
+        0,
+        `rgba(28, 50, 64, ${visuals.haloIntensity * emergence})`
+      );
       glow.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
@@ -173,7 +231,7 @@ export default function WishGlobe({
       const sinPitch = Math.sin(pitch);
       const cosPitch = Math.cos(pitch);
       const { r, g, b } = DOT_COLOR;
-      const dotSize = Math.max(1, radius / 220);
+
 
       for (let i = 0; i < px.length; i++) {
         // Rotation yaw (axe Y) puis pitch (axe X).
@@ -189,9 +247,14 @@ export default function WishGlobe({
         const sy = cy - y2 * radius;
         const depth = Math.max(0, Math.min(1, (z2 + 0.15) / 1.15));
         const alpha =
-          emergence * (z2 < 0 ? 0.08 : 0.24 + 0.66 * depth * depth);
+          emergence *
+          (z2 < 0
+            ? visuals.backBrightness
+            : visuals.frontBase + visuals.frontDepth * depth * depth);
         ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
-        ctx.fillRect(sx, sy, dotSize, dotSize);
+        // Coordonnées entières : un point posé sur une demi-position verrait
+        // son alpha réparti sur plusieurs pixels et perdrait sa densité.
+        ctx.fillRect(Math.round(sx), Math.round(sy), dotPx, dotPx);
       }
 
       // Spot du vœu : émergence/extinction douces + respiration lente.
@@ -222,7 +285,7 @@ export default function WishGlobe({
           // Halo doux
           const haloR = radius * (0.09 + 0.025 * breathe);
           const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, haloR);
-          halo.addColorStop(0, `rgba(127,214,226,${0.5 * a})`);
+          halo.addColorStop(0, `rgba(127,214,226,${visuals.spotHalo * a})`);
           halo.addColorStop(1, "rgba(127,214,226,0)");
           ctx.fillStyle = halo;
           ctx.beginPath();
@@ -270,7 +333,7 @@ export default function WishGlobe({
               const dxp = q * q * sx + 2 * q * p * mx + p * p * ax;
               const dyp = q * q * sy + 2 * q * p * my + p * p * ay;
               const fade = 1 - p * 0.5; // s'efface en approchant de la card
-              ctx.fillStyle = `rgba(160,228,238,${0.85 * a * connectorIntensity * fade})`;
+              ctx.fillStyle = `rgba(160,228,238,${visuals.connectorAlpha * a * connectorIntensity * fade})`;
               ctx.beginPath();
               ctx.arc(dxp, dyp, Math.max(1.2, dpr * 1.15), 0, Math.PI * 2);
               ctx.fill();
