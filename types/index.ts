@@ -62,7 +62,11 @@ export interface Destination extends Coordinates {
   mpsas: number | null;
 }
 
-export type RecommendationRole = "balanced" | "local_escape" | "best_sky";
+export type RecommendationRole =
+  | "balanced"
+  | "local_escape"
+  | "best_sky"
+  | "local_setting";
 
 export type MoonLevelPublic = "none" | "low" | "moderate" | "high";
 
@@ -101,6 +105,11 @@ export interface Recommendation {
    * (10^(0.4·Δmpsas)), présent uniquement si ≥ 1.5.
    */
   improvementRatio: number | null;
+  /**
+   * Rôle "local_setting" uniquement : confiance dans le cadre local.
+   * "high" = lieu ouvert (point de vue, prairie, aire) ; "medium" = parking.
+   */
+  settingConfidence?: "high" | "medium";
 }
 
 export interface CurrentPosition {

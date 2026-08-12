@@ -35,15 +35,32 @@ interface RankedPoi extends Coordinates {
   rank: number;
 }
 
+/**
+ * Types de lieux, avec leur valeur de « cadre d'observation » :
+ * openSetting = espace ouvert au ciel (viewpoint, prairie, aire) — les
+ * signaux qu'on utilise pour proposer un « meilleur cadre local ». Les
+ * parkings restent utiles (accès) mais avec une confiance moindre.
+ * Volontairement absents : forêts denses (mauvaise vue du ciel) et tags
+ * peu fiables comme street_lamp (couverture trop inégale).
+ */
 const POI_KINDS: {
   match: (tags: Record<string, string>) => boolean;
   kind: string;
   preference: number;
+  openSetting: boolean;
 }[] = [
-  { match: (t) => t.tourism === "viewpoint", kind: "viewpoint", preference: 3 },
-  { match: (t) => t.tourism === "picnic_site", kind: "picnic_site", preference: 2.5 },
-  { match: (t) => t.amenity === "parking", kind: "parking", preference: 1.5 },
+  { match: (t) => t.tourism === "viewpoint", kind: "viewpoint", preference: 3, openSetting: true },
+  { match: (t) => t.tourism === "picnic_site", kind: "picnic_site", preference: 2.5, openSetting: true },
+  { match: (t) => t.landuse === "meadow" || t.natural === "grassland", kind: "meadow", preference: 2.2, openSetting: true },
+  { match: (t) => t.tourism === "camp_site", kind: "camp_site", preference: 2, openSetting: true },
+  { match: (t) => t.landuse === "recreation_ground", kind: "open_area", preference: 1.8, openSetting: true },
+  { match: (t) => t.amenity === "parking", kind: "parking", preference: 1.5, openSetting: false },
 ];
+
+/** Types considérés comme « cadre ouvert » pour un meilleur setting local. */
+export const OPEN_SETTING_KINDS = new Set(
+  POI_KINDS.filter((k) => k.openSetting).map((k) => k.kind)
+);
 
 function haversineKm(a: Coordinates, b: Coordinates): number {
   const R = 6371;
@@ -64,14 +81,20 @@ async function overpassPoisAllZones(
   const clauses = zones
     .flatMap((zone) => {
       const around = `around:${SEARCH_RADIUS_M},${zone.lat.toFixed(5)},${zone.lon.toFixed(5)}`;
+      // Les surfaces (meadow/grassland/recreation) sont limitées aux `way` :
+      // les relations multipolygones rendent la requête beaucoup trop chère.
       return [
         `nwr(${around})["tourism"="viewpoint"];`,
         `nwr(${around})["tourism"="picnic_site"];`,
+        `way(${around})["landuse"="meadow"]["access"!="private"];`,
+        `way(${around})["natural"="grassland"]["access"!="private"];`,
+        `nwr(${around})["tourism"="camp_site"]["access"!="private"];`,
+        `way(${around})["landuse"="recreation_ground"]["access"!="private"];`,
         `nwr(${around})["amenity"="parking"]["access"!="private"]["access"!="no"];`,
       ];
     })
     .join("\n");
-  const query = `[out:json][timeout:10];(${clauses});out center 80;`;
+  const query = `[out:json][timeout:10];(${clauses});out center 200;`;
 
   try {
     const res = await fetch(OVERPASS_URL, {

@@ -5,7 +5,7 @@ import type {
   RecommendationRole,
   SpotResult,
 } from "@/types";
-import { findDestinations } from "@/lib/providers/places";
+import { findDestinations, OPEN_SETTING_KINDS } from "@/lib/providers/places";
 import { getDrivingMinutes } from "@/lib/providers/routing";
 import { skyRank } from "@/lib/sky-quality";
 
@@ -55,6 +55,21 @@ export const TRIP_VALUE_HEURISTICS = {
   bestSkyJustifyTolerance: 0.6,
   /** Carte info en mode STAY : surcroît de noirceur minimal (≈ ratio 2×). */
   stayInfoMpsasDelta: 0.75,
+  /**
+   * BETTER LOCAL SETTING (mode STAY) : lieu proche au ciel régional similaire
+   * mais au cadre plus adapté (espace ouvert, loin des éclairages directs).
+   * Jamais présenté comme « ciel plus sombre » — la valeur est le cadre.
+   */
+  localSetting: {
+    /** Trajet maximal estimé (min). */
+    maxMinutes: 22,
+    /** La zone candidate ne doit pas dégrader le ciel (mpsas ≥ actuel − 0.1). */
+    maxZoneSkyLoss: 0.1,
+    /** Le POI résolu ne doit pas dégrader le ciel (mpsas ≥ actuel − 0.15). */
+    maxDestSkyLoss: 0.15,
+    /** Nombre de zones candidates résolues (la première avec POI ouvert gagne). */
+    candidates: 2,
+  },
   /** Badge « ça vaut le trajet » : justification ≥ 1.4 × minutes. */
   strongWorthFactor: 1.4,
 } as const;
@@ -151,15 +166,34 @@ export function decide(candidates: SpotResult[], current: SpotResult): Selection
     .sort((a, b) => b.margin - a.margin);
 
   if (worth.length === 0) {
-    // STAY. À titre d'information seulement : le meilleur ciel atteignable,
-    // si son fond de ciel est nettement plus sombre.
+    const picks: Selection["picks"] = [];
+
+    // BETTER LOCAL SETTING : zones proches au ciel similaire ou meilleur —
+    // la résolution POI décidera si un vrai cadre ouvert existe (sinon drop).
+    const localZones = front
+      .filter(
+        (a) =>
+          a.estMinutes <= H.localSetting.maxMinutes &&
+          a.spot.light.mpsas > 0 &&
+          current.light.mpsas > 0 &&
+          a.spot.light.mpsas >= current.light.mpsas - H.localSetting.maxZoneSkyLoss
+      )
+      .sort(
+        (a, b) =>
+          a.estMinutes - b.estMinutes || b.spot.light.mpsas - a.spot.light.mpsas
+      )
+      .slice(0, H.localSetting.candidates);
+    for (const zone of localZones) {
+      picks.push({ role: "local_setting", assessed: zone });
+    }
+
+    // À titre d'information : le meilleur ciel atteignable, si nettement plus sombre.
     const darkest = [...front]
       .filter((a) => a.spot.light.mpsas >= current.light.mpsas + H.stayInfoMpsasDelta)
       .sort((a, b) => b.spot.light.mpsas - a.spot.light.mpsas)[0];
-    return {
-      decision: "stay",
-      picks: darkest ? [{ role: "best_sky", assessed: darkest }] : [],
-    };
+    if (darkest) picks.push({ role: "best_sky", assessed: darkest });
+
+    return { decision: "stay", picks };
   }
 
   const picks: { role: RecommendationRole; assessed: Assessed }[] = [];
@@ -224,7 +258,7 @@ export async function buildRecommendations(
 
   const drivingMinutes = await getDrivingMinutes(user, destinations);
 
-  return picks.map(({ role, assessed }, i) => {
+  const built = picks.map(({ role, assessed }, i) => {
     const destination = destinations[i];
     const { spot } = assessed;
     // Le ciel affiché est celui du lieu exact quand on le connaît.
@@ -232,7 +266,7 @@ export async function buildRecommendations(
       destination.mpsas !== null
         ? { ...spot.light, mpsas: destination.mpsas }
         : spot.light;
-    return {
+    const reco: Recommendation = {
       role,
       destination,
       distanceKm: Math.round(haversineKm(user, destination)),
@@ -241,14 +275,41 @@ export async function buildRecommendations(
       light,
       skyRank: skyRank(light.mpsas > 0 ? light : null),
       quality: spot.scoring.quality,
-      worthiness: (assessed.justified >= H.strongWorthFactor * assessed.estMinutes
-        ? "strong"
-        : "fair") as Recommendation["worthiness"],
+      worthiness:
+        assessed.justified >= H.strongWorthFactor * assessed.estMinutes
+          ? "strong"
+          : "fair",
       window: spot.window,
       improvementRatio: improvementRatio(
         light.mpsas > 0 ? light.mpsas : null,
         current.light.mpsas
       ),
     };
+    if (role === "local_setting") {
+      reco.settingConfidence = OPEN_SETTING_KINDS.has(destination.kind)
+        ? "high"
+        : "medium";
+    }
+    return reco;
+  });
+
+  // BETTER LOCAL SETTING : ne garder que le premier lieu réellement probant —
+  // un POI identifié (jamais une zone estimée), sans dégradation du ciel, et
+  // pour un simple parking (confiance medium) un ciel au moins équivalent.
+  const isValidSetting = (r: Recommendation): boolean => {
+    if (r.destination.confidence !== "poi") return false;
+    if (r.light.mpsas <= 0 || current.light.mpsas <= 0) return false;
+    const minMpsas =
+      r.settingConfidence === "high"
+        ? current.light.mpsas - H.localSetting.maxDestSkyLoss
+        : current.light.mpsas;
+    return r.light.mpsas >= minMpsas;
+  };
+  let settingKept = false;
+  return built.filter((r) => {
+    if (r.role !== "local_setting") return true;
+    if (settingKept || !isValidSetting(r)) return false;
+    settingKept = true;
+    return true;
   });
 }

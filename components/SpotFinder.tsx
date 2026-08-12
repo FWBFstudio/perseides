@@ -448,6 +448,9 @@ function StayCard({ data, t }: { data: RecommendResponse; t: Strings }) {
       <p className="mt-4 text-sm leading-relaxed text-muted">
         {current.quality >= 65 ? t.stayBodyExcellent : t.stayBodyLimited}
       </p>
+      <p className="mt-3 text-xs leading-relaxed text-muted/70">
+        {t.stayGuidance}
+      </p>
 
       <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/8 pt-5">
         <Module
@@ -506,7 +509,17 @@ function Results({
           className="text-reveal w-full"
           style={{ animationDelay: `${0.25 + i * 0.15}s` }}
         >
-          <AltCard reco={reco} t={t} note={stay ? t.stayAltNote : undefined} />
+          <AltCard
+            reco={reco}
+            t={t}
+            note={
+              reco.role === "local_setting"
+                ? t.localSettingNote
+                : stay
+                  ? t.stayAltNote
+                  : undefined
+            }
+          />
         </div>
       ))}
 

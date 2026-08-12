@@ -37,7 +37,14 @@ export interface Strings {
   cityNotFound: string;
   citySearchFailed: string;
   analysisFailed: string;
-  roleTitles: { balanced: string; local_escape: string; best_sky: string };
+  roleTitles: {
+    balanced: string;
+    local_escape: string;
+    best_sky: string;
+    local_setting: string;
+  };
+  localSettingNote: string;
+  stayGuidance: string;
   worthBadges: { strong: string; fair: string };
   stayTitle: string;
   stayBodyExcellent: string;
@@ -105,7 +112,12 @@ const fr: Strings = {
     balanced: "Ton meilleur spot ce soir",
     local_escape: "Option proche",
     best_sky: "Ciel le plus sombre",
+    local_setting: "Meilleur cadre local",
   },
+  localSettingNote:
+    "Ciel régional similaire — ce lieu peut t'aider à t'éloigner des éclairages directs et à trouver une vue plus dégagée. Cherche sur place une zone ouverte.",
+  stayGuidance:
+    "Pour observer près de chez toi : un espace ouvert, loin des lampadaires, une large vue sur le ciel, un accès sûr et autorisé. Évite les forêts denses — les arbres masquent l'essentiel du ciel.",
   worthBadges: { strong: "Ça vaut le trajet", fair: "Gain net" },
   stayTitle: "Ton secteur offre déjà de bonnes conditions",
   stayBodyExcellent:
@@ -161,6 +173,9 @@ const fr: Strings = {
   kindNames: {
     viewpoint: "Point de vue",
     picnic_site: "Aire de pique-nique",
+    meadow: "Prairie",
+    camp_site: "Aire de camping",
+    open_area: "Espace ouvert",
     parking: "Parking",
   },
   currentTitle: "Ta position actuelle",
@@ -203,7 +218,12 @@ const en: Strings = {
     balanced: "Your best spot tonight",
     local_escape: "Nearby option",
     best_sky: "Darkest sky",
+    local_setting: "Better local setting",
   },
+  localSettingNote:
+    "Similar regional sky darkness — this spot may help you get away from direct lighting and find a more open view. Look for an open area once there.",
+  stayGuidance:
+    "To observe near home: an open space, away from streetlights, a wide view of the sky, safe and permitted access. Avoid dense forest — trees hide most of the sky.",
   worthBadges: { strong: "Worth the drive", fair: "Clear improvement" },
   stayTitle: "Your area already has good conditions",
   stayBodyExcellent:
@@ -258,6 +278,9 @@ const en: Strings = {
   kindNames: {
     viewpoint: "Viewpoint",
     picnic_site: "Picnic area",
+    meadow: "Meadow",
+    camp_site: "Campsite",
+    open_area: "Open area",
     parking: "Parking area",
   },
   currentTitle: "Your current position",
