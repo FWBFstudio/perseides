@@ -1,17 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --background: #050609;
-  --foreground: #d9dde6;
-  --muted: #8b93a3;
-  --moon: #c2c8d6;
+  --background: #04090f;
+  --surface: #0a121c;
+  --foreground: #dce5ef;
+  --muted: #76879b;
+  --moon: #c2ccdb;
+  --accent: #7fd6e2;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-moon: var(--moon);
+  --color-accent: var(--accent);
   --font-sans: var(--font-geist-sans);
 }
 
@@ -21,8 +25,8 @@ html {
 
 body {
   background:
-    radial-gradient(ellipse 120% 60% at 50% 110%, #0d1220 0%, transparent 60%),
-    linear-gradient(to bottom, #030408 0%, #050609 55%, #070a12 100%);
+    radial-gradient(ellipse 120% 60% at 50% 110%, #0c1622 0%, transparent 60%),
+    linear-gradient(to bottom, #02060b 0%, #04090f 55%, #071019 100%);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
   min-height: 100dvh;
@@ -104,6 +108,28 @@ body {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* Messages d'analyse : fondu lent, contemplatif. */
+.status-message {
+  opacity: 0;
+  animation: status-in 1.4s ease-out forwards;
+}
+
+@keyframes status-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Respiration très lente du fond pendant l'analyse. */
+.analyzing .starfield::after {
+  animation-duration: 3.5s;
 }
 
 /* Étoile filante : un trait fin qui traverse lentement le ciel, à intervalle long. */

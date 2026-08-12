@@ -10,7 +10,7 @@ import {
   WEATHER_SOURCE,
 } from "@/lib/providers/weather";
 import { scoreSpot } from "@/lib/scoring";
-import { classifySky, conditionsLabel } from "@/lib/sky-quality";
+import { skyRank } from "@/lib/sky-quality";
 import { buildRecommendations, selectSpots } from "@/lib/recommend";
 import type { RecommendResponse, SpotResult } from "@/types";
 
@@ -78,8 +78,7 @@ export async function POST(request: Request) {
   const response: RecommendResponse = {
     current: {
       score: current.scoring.score,
-      conditions: conditionsLabel(current.scoring.score),
-      sky: classifySky(current.light.mpsas > 0 ? current.light : null),
+      skyRank: skyRank(current.light.mpsas > 0 ? current.light : null),
       light: current.light,
       weather: current.weather,
     },

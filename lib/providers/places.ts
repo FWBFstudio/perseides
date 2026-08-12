@@ -31,7 +31,6 @@ interface OverpassElement {
 
 interface RankedPoi extends Coordinates {
   kind: string;
-  label: string;
   name: string | null;
   rank: number;
 }
@@ -39,27 +38,11 @@ interface RankedPoi extends Coordinates {
 const POI_KINDS: {
   match: (tags: Record<string, string>) => boolean;
   kind: string;
-  label: string;
   preference: number;
 }[] = [
-  {
-    match: (t) => t.tourism === "viewpoint",
-    kind: "viewpoint",
-    label: "Point de vue",
-    preference: 3,
-  },
-  {
-    match: (t) => t.tourism === "picnic_site",
-    kind: "picnic_site",
-    label: "Aire de pique-nique",
-    preference: 2.5,
-  },
-  {
-    match: (t) => t.amenity === "parking",
-    kind: "parking",
-    label: "Parking",
-    preference: 1.5,
-  },
+  { match: (t) => t.tourism === "viewpoint", kind: "viewpoint", preference: 3 },
+  { match: (t) => t.tourism === "picnic_site", kind: "picnic_site", preference: 2.5 },
+  { match: (t) => t.amenity === "parking", kind: "parking", preference: 1.5 },
 ];
 
 function haversineKm(a: Coordinates, b: Coordinates): number {
@@ -150,7 +133,6 @@ function rankPoisNear(zone: Coordinates, elements: OverpassElement[]): RankedPoi
           lat,
           lon,
           kind: kind.kind,
-          label: kind.label,
           name: tags.name || null,
           // Préférence de type, bonus si nommé, malus distance à la zone.
           rank: kind.preference + (tags.name ? 0.75 : 0) - distKm * 0.4,
@@ -177,7 +159,7 @@ async function resolveZone(
       return {
         lat: +poi.lat.toFixed(5),
         lon: +poi.lon.toFixed(5),
-        name: poi.name ?? poi.label,
+        name: poi.name,
         kind: poi.kind,
         town,
         confidence: "poi",
@@ -190,7 +172,7 @@ async function resolveZone(
   return {
     lat: +zone.lat.toFixed(4),
     lon: +zone.lon.toFixed(4),
-    name: town ? `Zone favorable près de ${town}` : "Zone favorable",
+    name: null,
     kind: "area",
     town,
     confidence: "area",

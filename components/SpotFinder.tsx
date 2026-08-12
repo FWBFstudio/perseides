@@ -1,22 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Destination, Recommendation, RecommendResponse } from "@/types";
+import { STRINGS, type Lang, type Strings } from "@/lib/i18n";
 
 type Phase =
   | { name: "idle" }
   | { name: "locating" }
   | { name: "analyzing" }
-  | { name: "searching" }
   | { name: "done"; data: RecommendResponse }
   | { name: "denied" }
   | { name: "error"; message: string };
-
-const ROLE_TITLES: Record<Recommendation["role"], string> = {
-  best: "Ton meilleur spot ce soir",
-  darkest: "Ciel le plus sombre",
-  closest: "Option proche",
-};
 
 /** Position de debug via ?pos=lat,lon — jamais stockée, lecture au clic uniquement. */
 function debugPosition(): { lat: number; lon: number } | null {
@@ -45,32 +39,53 @@ function locate(): Promise<{ lat: number; lon: number }> {
 }
 
 /** URL de navigation la plus native possible : Plans sur iOS, geo: sur Android. */
-function navigationUrl(destination: Destination): string {
-  const { lat, lon, name } = destination;
+function navigationUrl(destination: Destination, label: string): string {
+  const { lat, lon } = destination;
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
   if (/iPad|iPhone|iPod/.test(ua)) {
     return `https://maps.apple.com/?daddr=${lat},${lon}&dirflg=d`;
   }
   if (/Android/.test(ua)) {
-    return `geo:${lat},${lon}?q=${lat},${lon}(${encodeURIComponent(name)})`;
+    return `geo:${lat},${lon}?q=${lat},${lon}(${encodeURIComponent(label)})`;
   }
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
 }
 
-function cloudLabel(percent: number): string {
-  if (percent <= 10) return "Ciel dégagé";
-  if (percent <= 30) return "Peu nuageux";
-  if (percent <= 60) return "Assez nuageux";
-  return "Très nuageux";
+function destinationName(destination: Destination, t: Strings): string {
+  if (destination.confidence === "area") return t.areaName(destination.town);
+  return destination.name ?? t.kindNames[destination.kind] ?? t.kindNames.parking;
 }
 
-export default function SpotFinder() {
+function formatRatio(ratio: number): string {
+  return String(ratio).replace(".", ",");
+}
+
+/** Messages d'analyse qui se succèdent calmement (2,4 s), sans boucler. */
+function StatusSequence({ messages }: { messages: string[] }) {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (index >= messages.length - 1) return;
+    const timer = setTimeout(() => setIndex((i) => i + 1), 2400);
+    return () => clearTimeout(timer);
+  }, [index, messages.length]);
+  return (
+    <p
+      key={index}
+      className="status-message text-base tracking-[0.06em] text-muted"
+      role="status"
+    >
+      {messages[index]}
+    </p>
+  );
+}
+
+export default function SpotFinder({ lang }: { lang: Lang }) {
+  const t = STRINGS[lang];
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [city, setCity] = useState("");
 
   async function analyze(position: { lat: number; lon: number }) {
     setPhase({ name: "analyzing" });
-    const timer = setTimeout(() => setPhase({ name: "searching" }), 2600);
     try {
       const res = await fetch("/api/recommend", {
         method: "POST",
@@ -81,12 +96,7 @@ export default function SpotFinder() {
       const data = (await res.json()) as RecommendResponse;
       setPhase({ name: "done", data });
     } catch {
-      setPhase({
-        name: "error",
-        message: "L'analyse du ciel a échoué. Réessaie dans un instant.",
-      });
-    } finally {
-      clearTimeout(timer);
+      setPhase({ name: "error", message: t.analysisFailed });
     }
   }
 
@@ -111,7 +121,7 @@ export default function SpotFinder() {
     setPhase({ name: "locating" });
     try {
       const res = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&language=fr`
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&language=${lang}`
       );
       const json = (await res.json()) as {
         results?: { latitude: number; longitude: number; country_code?: string }[];
@@ -119,12 +129,12 @@ export default function SpotFinder() {
       const hit =
         json.results?.find((r) => r.country_code === "FR") ?? json.results?.[0];
       if (!hit) {
-        setPhase({ name: "error", message: "Ville introuvable. Essaie une autre orthographe." });
+        setPhase({ name: "error", message: t.cityNotFound });
         return;
       }
       await analyze({ lat: hit.latitude, lon: hit.longitude });
     } catch {
-      setPhase({ name: "error", message: "Recherche de la ville impossible. Réessaie." });
+      setPhase({ name: "error", message: t.citySearchFailed });
     }
   }
 
@@ -133,9 +143,9 @@ export default function SpotFinder() {
       <div className="flex flex-col items-center gap-6">
         <button
           onClick={findSpot}
-          className="rounded-full border border-white/15 px-9 py-4 text-base tracking-[0.04em] text-foreground transition-colors duration-300 hover:border-white/30 active:scale-[0.98]"
+          className="rounded-full border border-accent/40 bg-accent/5 px-10 py-4 text-base tracking-[0.04em] text-accent transition-colors duration-300 hover:border-accent/70 hover:bg-accent/10 active:scale-[0.98]"
         >
-          Trouver mon spot
+          {t.cta}
         </button>
         {phase.name === "error" && (
           <p className="max-w-[20rem] text-sm text-muted">{phase.message}</p>
@@ -144,30 +154,28 @@ export default function SpotFinder() {
     );
   }
 
-  if (
-    phase.name === "locating" ||
-    phase.name === "analyzing" ||
-    phase.name === "searching"
-  ) {
-    const label =
-      phase.name === "locating"
-        ? "Localisation…"
-        : phase.name === "analyzing"
-          ? "Analyse du ciel…"
-          : "Recherche des meilleures conditions…";
+  if (phase.name === "locating" || phase.name === "analyzing") {
     return (
-      <p className="animate-pulse text-base tracking-[0.06em] text-muted" role="status">
-        {label}
-      </p>
+      <div className="analyzing flex flex-col items-center gap-5 pt-6">
+        <span
+          aria-hidden
+          className="block h-1.5 w-1.5 animate-pulse rounded-full bg-accent/80 [animation-duration:2.4s]"
+        />
+        {phase.name === "locating" ? (
+          <p className="status-message text-base tracking-[0.06em] text-muted" role="status">
+            {t.statusLocating}
+          </p>
+        ) : (
+          <StatusSequence messages={t.statusSequence} />
+        )}
+      </div>
     );
   }
 
   if (phase.name === "denied") {
     return (
       <div className="flex w-full max-w-[20rem] flex-col items-center gap-4">
-        <p className="text-sm leading-relaxed text-muted">
-          Sans ta position, indique une ville pour analyser son ciel.
-        </p>
+        <p className="text-sm leading-relaxed text-muted">{t.deniedHint}</p>
         <form
           className="flex w-full gap-2"
           onSubmit={(event) => {
@@ -178,184 +186,219 @@ export default function SpotFinder() {
           <input
             value={city}
             onChange={(event) => setCity(event.target.value)}
-            placeholder="Ville"
+            placeholder={t.cityPlaceholder}
             autoFocus
-            className="min-w-0 flex-1 rounded-full border border-white/15 bg-transparent px-5 py-3 text-base text-foreground placeholder:text-muted/50 focus:border-white/30 focus:outline-none"
+            className="min-w-0 flex-1 rounded-full border border-white/15 bg-transparent px-5 py-3 text-base text-foreground placeholder:text-muted/50 focus:border-accent/50 focus:outline-none"
           />
           <button
             type="submit"
-            className="shrink-0 rounded-full border border-white/15 px-5 py-3 text-sm text-foreground transition-colors hover:border-white/30"
+            className="shrink-0 rounded-full border border-accent/40 px-5 py-3 text-sm text-accent transition-colors hover:border-accent/70"
           >
-            OK
+            {t.citySubmit}
           </button>
         </form>
       </div>
     );
   }
 
-  return <Results data={phase.data} onReset={() => setPhase({ name: "idle" })} />;
-}
-
-function GoButton({
-  destination,
-  prominent,
-}: {
-  destination: Destination;
-  prominent?: boolean;
-}) {
   return (
-    <a
-      href={navigationUrl(destination)}
-      className={
-        prominent
-          ? "mt-4 block w-full rounded-full border border-white/25 bg-white/5 py-3.5 text-center text-base tracking-[0.04em] text-foreground transition-colors hover:border-white/40 active:scale-[0.99]"
-          : "mt-3 block w-full rounded-full border border-white/12 py-2.5 text-center text-sm tracking-[0.04em] text-foreground/90 transition-colors hover:border-white/30"
-      }
-    >
-      Y aller
-    </a>
+    <Results data={phase.data} t={t} onReset={() => setPhase({ name: "idle" })} />
   );
 }
 
-function DetailRow({
-  icon,
-  main,
+function Module({
+  label,
+  value,
   detail,
+  accent,
 }: {
-  icon: string;
-  main: string;
+  label: string;
+  value: string;
   detail?: string;
+  accent?: boolean;
 }) {
   return (
-    <div className="flex items-baseline gap-3">
-      <span aria-hidden className="w-5 shrink-0 text-sm">
-        {icon}
-      </span>
-      <span className="text-[0.95rem] text-foreground">{main}</span>
-      {detail && <span className="ml-auto text-xs text-muted">{detail}</span>}
+    <div className="flex min-w-0 flex-col gap-1 text-left">
+      <p className="text-[0.58rem] tracking-[0.16em] text-muted/80 uppercase">
+        {label}
+      </p>
+      <p
+        className={`text-[0.95rem] leading-tight ${accent ? "text-accent" : "text-foreground"}`}
+      >
+        {value}
+      </p>
+      {detail && (
+        <p className="text-[0.65rem] leading-tight text-muted/70">{detail}</p>
+      )}
     </div>
   );
 }
 
-function RecommendationCard({
-  reco,
-  prominent,
-}: {
-  reco: Recommendation;
-  prominent?: boolean;
-}) {
+function BestCard({ reco, t }: { reco: Recommendation; t: Strings }) {
   const { destination } = reco;
-  const showTown =
-    destination.confidence === "poi" && destination.town ? destination.town : null;
-  const distance =
-    reco.drivingMinutes !== null
-      ? `${reco.distanceKm} km · environ ${reco.drivingMinutes} min`
-      : `${reco.distanceKm} km`;
+  const name = destinationName(destination, t);
+  const skyLabel = reco.skyRank >= 0 ? t.skyLabels[reco.skyRank] : t.skyUnknown;
 
   return (
-    <article
-      className={`w-full rounded-2xl border px-5 py-5 text-left ${
-        prominent ? "border-white/20" : "border-white/8"
-      }`}
-    >
-      <p className="text-[0.65rem] tracking-[0.16em] text-muted uppercase">
-        {ROLE_TITLES[reco.role]}
-      </p>
-      <h3
-        className={`mt-1.5 leading-snug font-light ${
-          prominent ? "text-2xl text-moon" : "text-lg text-foreground"
-        }`}
-      >
-        {destination.name}
-        {showTown && (
-          <span className="text-muted"> · près de {showTown}</span>
-        )}
-      </h3>
-      <p className="mt-1 text-sm text-muted">
-        {reco.conditions} ·{" "}
-        <span className="text-foreground">{reco.score}/100</span>
+    <article className="w-full rounded-3xl border border-white/12 bg-surface/60 px-6 py-6 text-left">
+      <p className="text-[0.62rem] tracking-[0.2em] text-accent/90 uppercase">
+        {t.roleTitles.best}
       </p>
 
-      <div className="mt-4 flex flex-col gap-2.5">
-        <DetailRow
-          icon="🌌"
-          main={reco.sky.label}
+      <h3 className="mt-2 text-[1.7rem] leading-tight font-light text-foreground">
+        {name}
+      </h3>
+      {destination.confidence === "poi" && destination.town && (
+        <p className="mt-0.5 text-sm text-muted">{t.nearTown(destination.town)}</p>
+      )}
+
+      <div className="mt-5 flex items-end justify-between gap-4">
+        <div>
+          <span className="text-[3.25rem] leading-none font-extralight tracking-tight text-moon tabular-nums">
+            {reco.score}
+          </span>
+          <span className="ml-1 text-sm text-muted">/100</span>
+          <p className="mt-1.5 text-[0.62rem] tracking-[0.16em] text-muted uppercase">
+            {t.conditions(reco.score)}
+          </p>
+        </div>
+        {reco.improvementRatio !== null && (
+          <div className="pb-1 text-right">
+            <p className="text-[0.95rem] leading-tight text-accent">
+              {t.darker(formatRatio(reco.improvementRatio))}
+            </p>
+            <p className="text-[0.65rem] text-muted">{t.darkerSub}</p>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-6 grid grid-cols-3 gap-3 border-t border-white/8 pt-5">
+        <Module
+          label={t.labelSky}
+          value={skyLabel}
           detail={
             reco.light.mpsas > 0
               ? `${String(reco.light.mpsas).replace(".", ",")} mag/arcsec²`
               : undefined
           }
         />
-        <DetailRow
-          icon="☁️"
-          main={cloudLabel(reco.weather.meanCloudCover)}
-          detail={`${reco.weather.meanCloudCover} % de nuages`}
+        <Module
+          label={t.labelWeather}
+          value={t.cloudLabel(reco.weather.meanCloudCover)}
+          detail={t.cloudDetail(reco.weather.meanCloudCover)}
         />
-        <DetailRow icon="🚗" main={distance} />
+        <Module
+          label={t.labelTrip}
+          value={t.tripValue(reco.distanceKm, reco.drivingMinutes)}
+          detail={`${reco.distanceKm} km`}
+        />
       </div>
 
-      {prominent && reco.improvement && (
-        <p className="mt-3 text-sm leading-relaxed text-moon/90">
-          {reco.improvement}
-        </p>
-      )}
-      {!prominent && (
-        <p className="mt-3 text-xs leading-relaxed text-muted">{reco.reason}</p>
-      )}
       {destination.confidence === "area" && (
-        <p className="mt-2 text-xs leading-relaxed text-muted/70">
-          Zone estimée : repère un bord de route ou un chemin dégagé une fois sur
-          place.
-        </p>
+        <p className="mt-4 text-xs leading-relaxed text-muted/70">{t.areaHint}</p>
       )}
 
-      <GoButton destination={destination} prominent={prominent} />
+      <a
+        href={navigationUrl(destination, name)}
+        className="mt-6 block w-full rounded-full bg-accent py-4 text-center text-base font-medium tracking-[0.04em] text-[#0a1420] transition-opacity hover:opacity-90 active:scale-[0.99]"
+      >
+        {t.goThere}
+      </a>
+    </article>
+  );
+}
+
+function AltCard({ reco, t }: { reco: Recommendation; t: Strings }) {
+  const { destination } = reco;
+  const name = destinationName(destination, t);
+  const skyLabel = reco.skyRank >= 0 ? t.skyLabels[reco.skyRank] : t.skyUnknown;
+
+  return (
+    <article className="w-full rounded-2xl border border-white/8 px-5 py-4 text-left">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[0.58rem] tracking-[0.18em] text-muted uppercase">
+          {t.roleTitles[reco.role]}
+        </p>
+        <p className="shrink-0 text-lg font-light text-foreground tabular-nums">
+          {reco.score}
+          <span className="ml-0.5 text-[0.65rem] text-muted">/100</span>
+        </p>
+      </div>
+      <h4 className="mt-1 text-base leading-snug text-foreground">
+        {name}
+        {destination.confidence === "poi" && destination.town && (
+          <span className="text-muted"> · {t.nearTown(destination.town)}</span>
+        )}
+      </h4>
+      <p className="mt-1.5 text-[0.8rem] text-muted">
+        {skyLabel} · {t.cloudLabel(reco.weather.meanCloudCover)} ·{" "}
+        {reco.distanceKm} km
+        {reco.drivingMinutes !== null && ` · ≈ ${reco.drivingMinutes} min`}
+      </p>
+      <a
+        href={navigationUrl(destination, name)}
+        className="mt-3 inline-block text-sm tracking-[0.04em] text-accent/90 underline-offset-4 transition-colors hover:text-accent"
+      >
+        {t.goThere} →
+      </a>
     </article>
   );
 }
 
 function Results({
   data,
+  t,
   onReset,
 }: {
   data: RecommendResponse;
+  t: Strings;
   onReset: () => void;
 }) {
   const [best, ...others] = data.recommendations ?? [];
+  const currentSky =
+    data.current.skyRank >= 0 ? t.skyLabels[data.current.skyRank] : t.skyUnknown;
+
   return (
     <div className="flex w-full max-w-md flex-col items-center gap-4 pb-10">
       {best ? (
-        <RecommendationCard reco={best} prominent />
+        <div className="text-reveal w-full [animation-delay:0.05s]">
+          <BestCard reco={best} t={t} />
+        </div>
       ) : (
-        <p className="text-sm text-muted">
-          Aucune amélioration nette trouvée autour de toi ce soir.
-        </p>
+        <p className="text-reveal text-sm text-muted">{t.noRecommendation}</p>
       )}
-      {others.map((reco) => (
-        <RecommendationCard key={reco.role} reco={reco} />
+      {others.map((reco, i) => (
+        <div
+          key={reco.role}
+          className="text-reveal w-full"
+          style={{ animationDelay: `${0.25 + i * 0.15}s` }}
+        >
+          <AltCard reco={reco} t={t} />
+        </div>
       ))}
 
-      <div className="w-full rounded-2xl border border-white/8 px-5 py-4 text-left">
-        <p className="text-[0.65rem] tracking-[0.16em] text-muted uppercase">
-          Ta position actuelle
+      <div className="text-reveal mt-1 w-full px-2 text-left [animation-delay:0.6s]">
+        <p className="text-[0.58rem] tracking-[0.18em] text-muted/70 uppercase">
+          {t.currentTitle}
         </p>
-        <p className="mt-1.5 text-sm text-muted">
-          {data.current.conditions} ·{" "}
-          <span className="text-foreground">{data.current.score}/100</span> ·{" "}
-          {data.current.sky.label.toLowerCase()} ·{" "}
-          {data.current.weather.meanCloudCover} % de nuages
+        <p className="mt-1 text-sm text-muted">
+          {t.currentLine(
+            data.current.score,
+            currentSky,
+            data.current.weather.meanCloudCover
+          )}
         </p>
       </div>
 
-      <p className="max-w-[22rem] text-center text-[0.65rem] leading-relaxed text-muted/50">
-        {data.analyzedCount} points analysés · {data.sources.weather} ·{" "}
+      <p className="mt-2 max-w-[22rem] text-center text-[0.6rem] leading-relaxed text-muted/50">
+        {t.analyzedFooter(data.analyzedCount)} · {data.sources.weather} ·{" "}
         {data.sources.lightPollution} · {data.sources.places}
       </p>
       <button
         onClick={onReset}
         className="mt-1 text-sm tracking-[0.06em] text-muted underline-offset-4 transition-colors hover:text-foreground"
       >
-        Recommencer
+        {t.restart}
       </button>
     </div>
   );

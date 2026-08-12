@@ -7,7 +7,7 @@ import type {
 } from "@/types";
 import { findDestinations } from "@/lib/providers/places";
 import { getDrivingMinutes } from "@/lib/providers/routing";
-import { classifySky, conditionsLabel } from "@/lib/sky-quality";
+import { skyRank } from "@/lib/sky-quality";
 
 /**
  * Sélection des recommandations : plutôt que trois cartes presque identiques,
@@ -20,12 +20,6 @@ import { classifySky, conditionsLabel } from "@/lib/sky-quality";
  * Un rôle est omis s'il n'apporte rien de distinct : mieux vaut 1 ou 2
  * recommandations claires que 3 clones.
  */
-
-const ROLE_REASONS: Record<RecommendationRole, string> = {
-  best: "Le meilleur équilibre entre ciel, météo et trajet autour de toi.",
-  darkest: "Le ciel le plus sombre à ta portée, si tu acceptes de rouler un peu plus.",
-  closest: "Une vraie amélioration à quelques minutes de route.",
-};
 
 function haversineKm(a: Coordinates, b: Coordinates): number {
   const R = 6371;
@@ -72,21 +66,18 @@ export function selectSpots(
 }
 
 /**
- * Comparaison honnête avec la position actuelle : l'écart de mpsas est
- * logarithmique, 10^(0.4·Δ) donne le vrai rapport de luminance du fond de
- * ciel. On ne l'affiche qu'à partir de ×1.5.
+ * Rapport de luminance du fond de ciel vs position actuelle : l'écart de
+ * mpsas est logarithmique, 10^(0.4·Δ) donne le vrai rapport. Retourné
+ * uniquement à partir de ×1.5 (en dessous, pas parlant).
  */
-export function improvementPhrase(
+export function improvementRatio(
   destMpsas: number | null,
   currentMpsas: number
-): string | null {
+): number | null {
   if (destMpsas === null || destMpsas <= 0 || currentMpsas <= 0) return null;
   const ratio = Math.pow(10, 0.4 * (destMpsas - currentMpsas));
-  if (ratio >= 1.5) {
-    const rounded = ratio >= 3 ? Math.round(ratio) : Math.round(ratio * 10) / 10;
-    return `Fond de ciel environ ${String(rounded).replace(".", ",")}× plus sombre qu'à ta position.`;
-  }
-  return null;
+  if (ratio < 1.5) return null;
+  return ratio >= 3 ? Math.round(ratio) : Math.round(ratio * 10) / 10;
 }
 
 /** Construit les recommandations finales : destinations réelles + trajets. */
@@ -113,16 +104,14 @@ export async function buildRecommendations(
         : spot.light;
     return {
       role,
-      reason: ROLE_REASONS[role],
       destination,
       distanceKm: Math.round(haversineKm(user, destination)),
       drivingMinutes: drivingMinutes[i],
       weather: spot.weather,
       light,
-      sky: classifySky(light.mpsas > 0 ? light : null),
+      skyRank: skyRank(light.mpsas > 0 ? light : null),
       score: spot.scoring.score,
-      conditions: conditionsLabel(spot.scoring.score),
-      improvement: improvementPhrase(
+      improvementRatio: improvementRatio(
         light.mpsas > 0 ? light.mpsas : null,
         current.light.mpsas
       ),

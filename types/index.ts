@@ -40,9 +40,9 @@ export interface SpotResult extends Candidate {
 
 /** Lieu réel (ou zone honnête) vers lequel envoyer l'utilisateur. */
 export interface Destination extends Coordinates {
-  /** Nom du lieu (POI OSM) ou libellé de zone (« Zone favorable près de X »). */
-  name: string;
-  /** Type OSM du lieu, ou "area" si aucun POI fiable. */
+  /** Nom propre du lieu (OSM), null si le lieu n'a pas de nom ou zone. */
+  name: string | null;
+  /** Type de lieu : "viewpoint" | "picnic_site" | "parking" | "area". */
   kind: string;
   /** Commune la plus proche (Nominatim), si connue. */
   town: string | null;
@@ -56,26 +56,26 @@ export type RecommendationRole = "best" | "darkest" | "closest";
 
 export interface Recommendation {
   role: RecommendationRole;
-  /** Raison compréhensible d'exister de cette recommandation. */
-  reason: string;
   destination: Destination;
-  /** Distance routière non disponible : distance à vol d'oiseau utilisateur → destination. */
+  /** Distance à vol d'oiseau utilisateur → destination, en km. */
   distanceKm: number;
   /** Temps de conduite estimé (OSRM), null si indisponible. */
   drivingMinutes: number | null;
   weather: NightWeather;
   light: LightPollutionSample;
-  sky: { label: string; description: string; rank: number };
+  /** Rang de qualité du ciel (0 pire → 6 meilleur, -1 inconnu). */
+  skyRank: number;
   score: number;
-  conditions: string;
-  /** Phrase honnête de comparaison avec la position actuelle, si calculable. */
-  improvement: string | null;
+  /**
+   * Rapport de luminance du fond de ciel vs position actuelle
+   * (10^(0.4·Δmpsas)), présent uniquement si ≥ 1.5.
+   */
+  improvementRatio: number | null;
 }
 
 export interface CurrentPosition {
   score: number;
-  conditions: string;
-  sky: { label: string; description: string; rank: number };
+  skyRank: number;
   light: LightPollutionSample;
   weather: NightWeather;
 }
