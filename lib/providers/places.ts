@@ -106,7 +106,7 @@ async function overpassPoisAllZones(
       return base;
     })
     .join("\n");
-  const query = `[out:json][timeout:10];(${clauses});out center 200;`;
+  const query = `[out:json][timeout:12];(${clauses});out center 200;`;
 
   try {
     const res = await fetch(OVERPASS_URL, {
@@ -116,7 +116,7 @@ async function overpassPoisAllZones(
         "User-Agent": USER_AGENT,
       },
       body: `data=${encodeURIComponent(query)}`,
-      signal: AbortSignal.timeout(11000),
+      signal: AbortSignal.timeout(14000),
     });
     if (!res.ok) {
       console.warn(`[places] Overpass HTTP ${res.status}`);
