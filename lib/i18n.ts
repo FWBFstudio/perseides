@@ -91,6 +91,8 @@ export interface Strings {
   wishPlaceholder: string;
   wishMeta: (length: number, max: number) => string;
   wishNamePlaceholder: string;
+  wishNeedWish: string;
+  wishNeedName: string;
   wishPrivacy: string;
   madeBy: string;
   wishSend: string;
@@ -206,6 +208,8 @@ const fr: Strings = {
   wishPlaceholder: "Écris ton vœu…",
   wishMeta: (length, max) => `${length}/${max}`,
   wishNamePlaceholder: "Ton prénom",
+  wishNeedWish: "Écris ton vœu pour continuer",
+  wishNeedName: "Ajoute ton prénom pour continuer",
   wishPrivacy: "Ton prénom et ton vœu seront publics. Rien d'autre n'est demandé.",
   madeBy: "Réalisé par Yann",
   wishSend: "Confier mon vœu au ciel",
@@ -320,6 +324,8 @@ const en: Strings = {
   wishPlaceholder: "Write your wish…",
   wishMeta: (length, max) => `${length}/${max}`,
   wishNamePlaceholder: "Your first name",
+  wishNeedWish: "Write your wish to continue",
+  wishNeedName: "Add your first name to continue",
   wishPrivacy: "Your first name and wish will be public. Nothing else is asked.",
   madeBy: "Made by Yann",
   wishSend: "Send it to the sky",

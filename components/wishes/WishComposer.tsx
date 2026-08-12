@@ -102,7 +102,7 @@ export default function WishComposer({
   // Portal vers <body> : un ancêtre animé (transform) piégerait la modal fixed.
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex flex-col items-center overflow-hidden bg-[#04070c] px-7 pt-[max(16vh,env(safe-area-inset-top)+3.5rem)] pb-[max(2rem,env(safe-area-inset-bottom))] text-center transition-opacity duration-[1400ms] ${phase === "leaving" ? "opacity-0" : "opacity-100"}`}
+      className={`fixed inset-0 z-50 flex flex-col items-center overflow-y-auto bg-[#04070c] px-7 pt-[max(16vh,env(safe-area-inset-top)+3.5rem)] pb-[max(2rem,env(safe-area-inset-bottom))] text-center transition-opacity duration-[1400ms] ${phase === "leaving" ? "opacity-0" : "opacity-100"}`}
       role="dialog"
       aria-modal="true"
     >
@@ -138,7 +138,8 @@ export default function WishComposer({
                 placeholder={t.wishPlaceholder}
                 rows={3}
                 dir="auto"
-                className="w-full resize-none border-none bg-transparent text-center text-[1.35rem] leading-relaxed font-light text-moon caret-accent outline-none placeholder:text-muted/35"
+                aria-label={t.wishPrompt}
+                className="w-full resize-none rounded-2xl border-none bg-transparent px-3 py-2 text-center text-[1.35rem] leading-relaxed font-light text-moon caret-accent transition-colors duration-300 outline-none placeholder:text-muted/80 focus:bg-white/[0.02]"
               />
             ) : (
               <p
@@ -150,29 +151,53 @@ export default function WishComposer({
             )}
           </div>
 
-          <div
-            className={`mt-5 flex w-full max-w-[19rem] flex-col items-center gap-6 transition-opacity duration-700 ${phase === "sending" ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          <p
+            className={`mt-1 w-full max-w-md pr-3 text-right text-[0.62rem] tabular-nums transition-opacity duration-500 ${
+              phase === "sending" ? "opacity-0" : "opacity-100"
+            } ${text.trim().length > 0 ? "text-muted/90" : "text-transparent"}`}
+            aria-hidden={text.trim().length === 0}
           >
-            <div className="flex w-full items-baseline gap-3 border-b border-white/8 pb-1.5">
+            {t.wishMeta(text.trim().length, MAX_LENGTH)}
+          </p>
+
+          <div
+            className={`mt-7 flex w-full max-w-[19rem] flex-col items-center transition-opacity duration-700 ${phase === "sending" ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          >
+            {/* Champ prénom : souligné discret mais réellement visible, réponse
+                cyan au focus. Aucun chrome de formulaire. */}
+            <div className="w-full border-b border-muted/70 pb-2 transition-colors duration-300 focus-within:border-accent/70">
               <input
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value.slice(0, NAME_MAX))}
                 placeholder={t.wishNamePlaceholder}
                 dir="auto"
                 required
-                className="min-w-0 flex-1 border-none bg-transparent text-sm font-light text-foreground caret-accent outline-none placeholder:text-muted/40"
+                aria-label={t.wishNamePlaceholder}
+                className="w-full border-none bg-transparent text-center text-[0.95rem] font-light text-foreground caret-accent outline-none placeholder:text-muted/90"
               />
             </div>
-            <p className="max-w-[17rem] text-[0.62rem] leading-relaxed tracking-[0.04em] text-muted/60">
-              {t.wishPrivacy} · {t.wishMeta(text.trim().length, MAX_LENGTH)}
+
+            <p className="mt-5 max-w-[17rem] text-[0.68rem] leading-relaxed tracking-[0.02em] text-muted/90">
+              {t.wishPrivacy}
             </p>
+
             <button
               onClick={send}
               disabled={!canSend}
-              className="pressable rounded-full border border-accent/40 bg-accent/5 px-8 py-3.5 text-[0.95rem] tracking-[0.04em] text-accent hover:border-accent/70 disabled:border-white/10 disabled:text-muted/40"
+              className="pressable mt-7 rounded-full border px-8 py-3.5 text-[0.95rem] tracking-[0.04em] enabled:border-accent/50 enabled:bg-accent/10 enabled:text-accent enabled:hover:border-accent/80 enabled:hover:bg-accent/15 disabled:cursor-not-allowed disabled:border-muted/35 disabled:text-muted"
             >
               {t.wishSend}
             </button>
+
+            {/* L'inactivité du bouton s'explique, elle ne se devine pas. */}
+            <p
+              className={`mt-3 h-4 text-[0.65rem] tracking-[0.02em] text-muted/90 transition-opacity duration-300 ${
+                canSend ? "opacity-0" : "opacity-100"
+              }`}
+              aria-live="polite"
+            >
+              {text.trim().length < 2 ? t.wishNeedWish : t.wishNeedName}
+            </p>
           </div>
         </>
       ) : (
