@@ -42,13 +42,44 @@ async function cityToVisualPosition(
   }
 }
 
+/** Ville approximative depuis une position déjà quantifiée (reverse Nominatim, niveau commune). */
+async function positionToCity(qlat: number, qlon: number): Promise<string | null> {
+  try {
+    const params = new URLSearchParams({
+      lat: qlat.toFixed(2),
+      lon: qlon.toFixed(2),
+      format: "jsonv2",
+      zoom: "10",
+      "accept-language": "fr",
+    });
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, {
+      headers: { "User-Agent": "Perseides/0.1 (https://perseides-snowy.vercel.app)" },
+      next: { revalidate: 86400 },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { name?: string };
+    return json.name || null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * POST : confier un vœu au ciel.
- * Le vœu est public ; prénom et ville sont facultatifs et publics si fournis.
- * Le pays vient de l'en-tête géographique du CDN — jamais du GPS.
+ * Prénom (requis) et vœu sont publics. La ville n'est plus saisie : elle est
+ * DÉRIVÉE du contexte d'observation — ville tapée en fallback, ou position
+ * déjà quantifiée à 0.5° (jamais le GPS brut, jamais exposée). À défaut :
+ * pays seul (en-tête CDN). L'absence de lieu ne bloque jamais l'envoi.
  */
 export async function POST(request: Request) {
-  let body: { text?: string; firstName?: string; city?: string };
+  let body: {
+    text?: string;
+    firstName?: string;
+    city?: string;
+    qlat?: number;
+    qlon?: number;
+  };
   try {
     body = await request.json();
   } catch {
@@ -56,27 +87,45 @@ export async function POST(request: Request) {
   }
 
   const text = sanitizeWish(String(body.text ?? ""), WISH_MAX_LENGTH);
-  if (text.length < 2) {
+  const firstName = sanitizeWish(String(body.firstName ?? ""), NAME_MAX_LENGTH);
+  if (text.length < 2 || firstName.length < 1) {
     return NextResponse.json({ error: "empty" }, { status: 400 });
   }
-  const firstName = sanitizeWish(String(body.firstName ?? ""), NAME_MAX_LENGTH);
-  const city = sanitizeWish(String(body.city ?? ""), CITY_MAX_LENGTH);
+
+  const header = request.headers.get("x-vercel-ip-country");
+  const country = header && /^[A-Z]{2}$/.test(header) ? header : null;
+
+  // Lieu dérivé : ville saisie > position quantifiée > pays seul.
+  let city = sanitizeWish(String(body.city ?? ""), CITY_MAX_LENGTH) || null;
+  let position: { lat: number; lon: number } | null = null;
+  if (city) {
+    position = await cityToVisualPosition(city, country);
+  } else if (
+    typeof body.qlat === "number" &&
+    typeof body.qlon === "number" &&
+    Math.abs(body.qlat) <= 90 &&
+    Math.abs(body.qlon) <= 180
+  ) {
+    // Re-quantification côté serveur : même si un client envoyait une
+    // position précise, seule la version 0.5° existe ensuite.
+    position = {
+      lat: Math.round(body.qlat * 2) / 2,
+      lon: Math.round(body.qlon * 2) / 2,
+    };
+    city = await positionToCity(position.lat, position.lon);
+  }
 
   // La modération couvre tout ce qui sera public.
-  const status = moderateWish([text, firstName, city].join(" "));
+  const status = moderateWish([text, firstName, city ?? ""].join(" "));
   if (status === "rejected") {
     // On ne révèle pas la raison — le geste reste le même côté utilisateur.
     return NextResponse.json({ id: null });
   }
 
-  const header = request.headers.get("x-vercel-ip-country");
-  const country = header && /^[A-Z]{2}$/.test(header) ? header : null;
-  const position = city ? await cityToVisualPosition(city, country) : null;
-
   const stored = await insertWish({
     text,
-    first_name: firstName || null,
-    city: city || null,
+    first_name: firstName,
+    city,
     country_code: country,
     geo_lat: position?.lat ?? null,
     geo_lon: position?.lon ?? null,

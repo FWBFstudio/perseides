@@ -24,17 +24,28 @@ interface WishGlobeProps {
    * (extinction douce, jamais de coupure sèche).
    */
   spot: { lat: number; lon: number } | null;
+  /**
+   * Connecteur spot → card : chapelet de points cyan légèrement courbe,
+   * qui s'estompe en approchant de la card (même univers que le globe).
+   */
+  connector: boolean;
   reducedMotion: boolean;
 }
 
-const DOT_COLOR = { r: 148, g: 202, b: 216 };
+const DOT_COLOR = { r: 162, g: 212, b: 226 };
 const BASE_SPIN = 0.0032; // rad/s — dérive propre, très lente
 const EASE = 0.045; // approche de la cible par frame (à 60 fps)
 
-export default function WishGlobe({ target, spot, reducedMotion }: WishGlobeProps) {
+export default function WishGlobe({
+  target,
+  spot,
+  connector,
+  reducedMotion,
+}: WishGlobeProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetRef = useRef(target);
   const spotRef = useRef(spot);
+  const connectorRef = useRef(connector);
 
   useEffect(() => {
     targetRef.current = target;
@@ -43,6 +54,10 @@ export default function WishGlobe({ target, spot, reducedMotion }: WishGlobeProp
   useEffect(() => {
     spotRef.current = spot;
   }, [spot]);
+
+  useEffect(() => {
+    connectorRef.current = connector;
+  }, [connector]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -62,6 +77,7 @@ export default function WishGlobe({ target, spot, reducedMotion }: WishGlobeProp
     let pitch = 0.45;
     let emergence = 0; // 0 → 1 à l'initialisation
     let spotIntensity = 0; // 0 → 1 quand un vœu est présent
+    let connectorIntensity = 0; // 0 → 1 quand la card est reliée
     let pulseClock = 0;
     let lastTime = performance.now();
 
@@ -126,7 +142,7 @@ export default function WishGlobe({ target, spot, reducedMotion }: WishGlobeProp
 
       // Halo d'émergence — le globe sort de l'obscurité.
       const glow = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 1.35);
-      glow.addColorStop(0, `rgba(24, 42, 54, ${0.35 * emergence})`);
+      glow.addColorStop(0, `rgba(28, 50, 64, ${0.5 * emergence})`);
       glow.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
@@ -150,7 +166,7 @@ export default function WishGlobe({ target, spot, reducedMotion }: WishGlobeProp
         const sy = cy - y2 * radius;
         const depth = Math.max(0, Math.min(1, (z2 + 0.15) / 1.15));
         const alpha =
-          emergence * (z2 < 0 ? 0.05 : 0.12 + 0.55 * depth * depth);
+          emergence * (z2 < 0 ? 0.07 : 0.2 + 0.62 * depth * depth);
         ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
         ctx.fillRect(sx, sy, dotSize, dotSize);
       }
@@ -181,9 +197,9 @@ export default function WishGlobe({ target, spot, reducedMotion }: WishGlobeProp
           const a = spotIntensity * emergence;
 
           // Halo doux
-          const haloR = radius * (0.075 + 0.02 * breathe);
+          const haloR = radius * (0.09 + 0.025 * breathe);
           const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, haloR);
-          halo.addColorStop(0, `rgba(127,214,226,${0.32 * a})`);
+          halo.addColorStop(0, `rgba(127,214,226,${0.45 * a})`);
           halo.addColorStop(1, "rgba(127,214,226,0)");
           ctx.fillStyle = halo;
           ctx.beginPath();
@@ -193,22 +209,54 @@ export default function WishGlobe({ target, spot, reducedMotion }: WishGlobeProp
           // Anneau qui s'étend lentement puis s'efface (respiration)
           if (!reducedMotion) {
             const ringPhase = (pulseClock % 2.6) / 2.6;
-            const ringR = radius * (0.03 + 0.09 * ringPhase);
-            ctx.strokeStyle = `rgba(127,214,226,${0.3 * a * (1 - ringPhase)})`;
-            ctx.lineWidth = Math.max(1, dpr * 0.6);
+            const ringR = radius * (0.035 + 0.1 * ringPhase);
+            ctx.strokeStyle = `rgba(127,214,226,${0.38 * a * (1 - ringPhase)})`;
+            ctx.lineWidth = Math.max(1, dpr * 0.7);
             ctx.beginPath();
             ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
             ctx.stroke();
           }
 
           // Cœur brillant
-          ctx.fillStyle = `rgba(210,242,248,${0.95 * a})`;
+          ctx.fillStyle = `rgba(216,245,250,${0.98 * a})`;
           ctx.beginPath();
-          ctx.arc(sx, sy, Math.max(1.5, radius / 130), 0, Math.PI * 2);
+          ctx.arc(sx, sy, Math.max(1.8, radius / 115), 0, Math.PI * 2);
           ctx.fill();
+
+          // Connecteur : chapelet de points cyan, légèrement courbe, qui
+          // s'estompe en montant vers la card (au-dessus du canvas).
+          connectorIntensity = Math.max(
+            0,
+            Math.min(
+              1,
+              connectorIntensity + (connectorRef.current ? dt / 0.9 : -dt / 0.5)
+            )
+          );
+          if (connectorIntensity > 0.02) {
+            const ax = cx;
+            const ay = -6 * dpr; // ancre : juste au-dessus du canvas (la card)
+            const mx = (sx + ax) / 2 + (sx < cx ? 1 : -1) * radius * 0.07;
+            const my = (sy + ay) / 2;
+            const steps = 16;
+            // reduced-motion : apparition sans dessin progressif
+            const progress = reducedMotion ? 1 : connectorIntensity;
+            const shown = Math.floor(steps * progress);
+            for (let k = 1; k <= shown; k++) {
+              const p = k / steps;
+              const q = 1 - p;
+              const dxp = q * q * sx + 2 * q * p * mx + p * p * ax;
+              const dyp = q * q * sy + 2 * q * p * my + p * p * ay;
+              const fade = 1 - p * 0.75; // s'efface près de la card
+              ctx.fillStyle = `rgba(127,214,226,${0.4 * a * connectorIntensity * fade})`;
+              ctx.beginPath();
+              ctx.arc(dxp, dyp, Math.max(0.8, dpr * 0.7), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
         }
       } else {
         pulseClock = 0;
+        connectorIntensity = 0;
       }
 
       raf = requestAnimationFrame(frame);

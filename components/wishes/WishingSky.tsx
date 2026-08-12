@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import WishGlobe from "@/components/wishes/WishGlobe";
 import SoundControl from "@/components/wishes/SoundControl";
+import Footer from "@/components/Footer";
 import { ownWishIds } from "@/components/wishes/WishComposer";
 import { STRINGS, type Lang } from "@/lib/i18n";
 
@@ -57,6 +58,7 @@ export default function WishingSky({ lang }: { lang: Lang }) {
   const [phase, setPhase] = useState<ShowPhase>("hidden");
   const [target, setTarget] = useState<{ lat: number; lon: number } | null>(null);
   const [spot, setSpot] = useState<{ lat: number; lon: number } | null>(null);
+  const [connector, setConnector] = useState(false);
   const [reducedMotion] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -118,12 +120,12 @@ export default function WishingSky({ lang }: { lang: Lang }) {
       setCurrent(wish);
       setPhase("hidden");
 
-      // Le spot émerge pendant que la destination finit d'approcher,
-      // le texte n'apparaît qu'après le premier souffle du spot.
+      // Chorégraphie : spot → premier souffle → connecteur → card.
       if (destination) {
         later(() => setSpot(destination), Math.max(400, orientDelay * 0.65));
+        later(() => setConnector(true), orientDelay + 500);
       }
-      const textDelay = orientDelay + (destination ? 900 : 0);
+      const textDelay = orientDelay + (destination ? 1100 : 0);
 
       later(() => {
         setPhase("emerging");
@@ -132,7 +134,8 @@ export default function WishingSky({ lang }: { lang: Lang }) {
         later(() => setPhase("dissolving"), 1500 + presence);
         later(() => {
           setPhase("hidden");
-          later(() => setSpot(null), 500);
+          setConnector(false);
+          later(() => setSpot(null), 600);
           later(() => play(), 2100 + Math.random() * 1600);
         }, 1500 + presence + 1700);
       }, textDelay);
@@ -185,33 +188,48 @@ export default function WishingSky({ lang }: { lang: Lang }) {
         ) : (
           current && (
             <div className={phaseClass}>
-              {current.firstName && (
-                <p className="text-[0.68rem] tracking-[0.24em] text-accent/80 uppercase">
-                  {current.firstName}
-                </p>
-              )}
-              {place && (
-                <p className="mt-1.5 text-[0.6rem] tracking-[0.2em] text-muted/70 uppercase">
-                  {place}
-                </p>
-              )}
-              <p
-                dir="auto"
-                className="mx-auto mt-4 max-w-[24rem] text-[1.25rem] leading-relaxed font-light text-moon"
+              {/* Wish card — annotation astronomique : surface pétrole
+                  translucide, liseré cyan à peine perceptible, halo modéré. */}
+              <article
+                className="mx-auto max-w-[21rem] rounded-3xl bg-[#0a1420]/75 px-6 py-5 ring-1 ring-accent/12 [box-shadow:0_0_50px_rgba(127,214,226,0.06)]"
+                aria-live="polite"
               >
-                {current.text}
-              </p>
+                {current.firstName && (
+                  <p className="text-[0.68rem] tracking-[0.24em] text-accent/80 uppercase">
+                    {current.firstName}
+                  </p>
+                )}
+                {place && (
+                  <p className="mt-1.5 text-[0.6rem] tracking-[0.2em] text-muted/70 uppercase">
+                    {place}
+                  </p>
+                )}
+                <p
+                  dir="auto"
+                  className="mx-auto mt-4 max-w-[24rem] text-[1.25rem] leading-relaxed font-light text-moon"
+                >
+                  {current.text}
+                </p>
+              </article>
             </div>
           )
         )}
       </div>
 
       <div className="min-h-0 w-full flex-1">
-        <WishGlobe target={target} spot={spot} reducedMotion={reducedMotion} />
+        <WishGlobe
+          target={target}
+          spot={spot}
+          connector={connector}
+          reducedMotion={reducedMotion}
+        />
       </div>
 
       <div className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-6 z-20">
         <SoundControl lang={lang} />
+      </div>
+      <div className="absolute right-4 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-20">
+        <Footer lang={lang} />
       </div>
     </main>
   );

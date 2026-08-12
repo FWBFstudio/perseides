@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import SpotFinder from "@/components/SpotFinder";
 import WishActions from "@/components/wishes/WishActions";
+import Footer from "@/components/Footer";
 import { pickLang, STRINGS } from "@/lib/i18n";
 
 export default async function Home() {
@@ -28,6 +29,10 @@ export default async function Home() {
 
       <div className="text-reveal [animation-delay:1.2s]">
         <WishActions lang={lang} />
+      </div>
+
+      <div className="text-reveal [animation-delay:1.4s]">
+        <Footer lang={lang} />
       </div>
     </main>
   );

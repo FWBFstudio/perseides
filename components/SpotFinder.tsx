@@ -114,6 +114,17 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
     setPhase({ name: "locating" });
     try {
       const position = await locate();
+      // Contexte de lieu pour un éventuel vœu : position QUANTIFIÉE à 0.5°
+      // (~50 km), session uniquement — jamais la position brute.
+      try {
+        sessionStorage.setItem(
+          "perseides-wish-place",
+          JSON.stringify({
+            qlat: Math.round(position.lat * 2) / 2,
+            qlon: Math.round(position.lon * 2) / 2,
+          })
+        );
+      } catch {}
       await analyze(position);
     } catch {
       setPhase({ name: "denied" });
@@ -137,6 +148,13 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
         setPhase({ name: "error", message: t.cityNotFound });
         return;
       }
+      // Ville saisie volontairement : réutilisable pour situer un vœu.
+      try {
+        sessionStorage.setItem(
+          "perseides-wish-place",
+          JSON.stringify({ city: name })
+        );
+      } catch {}
       await analyze({ lat: hit.latitude, lon: hit.longitude });
     } catch {
       setPhase({ name: "error", message: t.citySearchFailed });

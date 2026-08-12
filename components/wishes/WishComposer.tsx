@@ -2,10 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { STRINGS, type Lang } from "@/lib/i18n";
 
 const MAX_LENGTH = 120;
+const NAME_MAX = 30;
 const OWN_WISHES_KEY = "perseides-own-wishes";
+/**
+ * Contexte de lieu hérité de la session d'observation (jamais du GPS brut) :
+ * {city} si l'utilisateur a saisi une ville, {qlat,qlon} quantifiés à 0.5°
+ * si la géolocalisation a servi au moteur. Purement session, purement local.
+ */
+export const WISH_PLACE_KEY = "perseides-wish-place";
 
 /** Ids des vœux confiés pendant cette session — exclus du ciel (LET IT GO). */
 export function ownWishIds(): string[] {
@@ -24,7 +32,15 @@ function rememberOwnWish(id: string) {
   }
 }
 
-type Phase = "write" | "sending" | "sent";
+function sessionPlace(): { city?: string; qlat?: number; qlon?: number } {
+  try {
+    return JSON.parse(sessionStorage.getItem(WISH_PLACE_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+type Phase = "write" | "sending" | "sent" | "leaving";
 
 export default function WishComposer({
   lang,
@@ -34,34 +50,45 @@ export default function WishComposer({
   onClose: () => void;
 }) {
   const t = STRINGS[lang];
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>("write");
   const [text, setText] = useState("");
   const [firstName, setFirstName] = useState("");
-  const [city, setCity] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     textareaRef.current?.focus();
   }, []);
 
+  // Transition complète : confirmation → dissolution → obscurité → /sky.
+  // L'utilisateur n'appuie sur rien ; son propre vœu reste exclu du flux.
   useEffect(() => {
-    if (phase !== "sent") return;
-    const timer = setTimeout(onClose, 2600);
-    return () => clearTimeout(timer);
-  }, [phase, onClose]);
+    if (phase === "sent") {
+      const timer = setTimeout(() => setPhase("leaving"), 2800);
+      return () => clearTimeout(timer);
+    }
+    if (phase === "leaving") {
+      const timer = setTimeout(() => router.push("/sky"), 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [phase, router]);
+
+  const canSend = text.trim().length >= 2 && firstName.trim().length >= 1;
 
   async function send() {
-    const wish = text.trim();
-    if (wish.length < 2 || phase !== "write") return;
+    if (!canSend || phase !== "write") return;
     setPhase("sending");
+    const place = sessionPlace();
     // L'envoi part pendant que le vœu se dissout — les deux durées se recouvrent.
     fetch("/api/wishes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        text: wish,
-        firstName: firstName.trim() || undefined,
-        city: city.trim() || undefined,
+        text: text.trim(),
+        firstName: firstName.trim(),
+        city: place.city,
+        qlat: place.qlat,
+        qlon: place.qlon,
       }),
     })
       .then((r) => r.json())
@@ -75,7 +102,7 @@ export default function WishComposer({
   // Portal vers <body> : un ancêtre animé (transform) piégerait la modal fixed.
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center overflow-hidden bg-[#04070c] px-7 pt-[max(16vh,env(safe-area-inset-top)+3.5rem)] pb-[max(2rem,env(safe-area-inset-bottom))] text-center"
+      className={`fixed inset-0 z-50 flex flex-col items-center overflow-hidden bg-[#04070c] px-7 pt-[max(16vh,env(safe-area-inset-top)+3.5rem)] pb-[max(2rem,env(safe-area-inset-bottom))] text-center transition-opacity duration-[1400ms] ${phase === "leaving" ? "opacity-0" : "opacity-100"}`}
       role="dialog"
       aria-modal="true"
     >
@@ -89,7 +116,7 @@ export default function WishComposer({
         </button>
       )}
 
-      {phase !== "sent" ? (
+      {phase === "write" || phase === "sending" ? (
         <>
           <p
             className={`text-[0.62rem] tracking-[0.22em] text-accent/80 uppercase transition-opacity duration-700 ${phase === "sending" ? "opacity-0" : "opacity-100"}`}
@@ -126,38 +153,22 @@ export default function WishComposer({
           <div
             className={`mt-5 flex w-full max-w-[19rem] flex-col items-center gap-6 transition-opacity duration-700 ${phase === "sending" ? "pointer-events-none opacity-0" : "opacity-100"}`}
           >
-            <div className="flex w-full flex-col gap-3">
-              <div className="flex items-baseline gap-3 border-b border-white/8 pb-1.5">
-                <input
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value.slice(0, 30))}
-                  placeholder={t.wishNamePlaceholder}
-                  dir="auto"
-                  className="min-w-0 flex-1 border-none bg-transparent text-sm font-light text-foreground caret-accent outline-none placeholder:text-muted/40"
-                />
-                <span className="shrink-0 text-[0.55rem] tracking-[0.14em] text-muted/40 uppercase">
-                  {t.wishOptional}
-                </span>
-              </div>
-              <div className="flex items-baseline gap-3 border-b border-white/8 pb-1.5">
-                <input
-                  value={city}
-                  onChange={(e) => setCity(e.target.value.slice(0, 60))}
-                  placeholder={t.wishCityPlaceholder}
-                  dir="auto"
-                  className="min-w-0 flex-1 border-none bg-transparent text-sm font-light text-foreground caret-accent outline-none placeholder:text-muted/40"
-                />
-                <span className="shrink-0 text-[0.55rem] tracking-[0.14em] text-muted/40 uppercase">
-                  {t.wishOptional}
-                </span>
-              </div>
+            <div className="flex w-full items-baseline gap-3 border-b border-white/8 pb-1.5">
+              <input
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value.slice(0, NAME_MAX))}
+                placeholder={t.wishNamePlaceholder}
+                dir="auto"
+                required
+                className="min-w-0 flex-1 border-none bg-transparent text-sm font-light text-foreground caret-accent outline-none placeholder:text-muted/40"
+              />
             </div>
             <p className="max-w-[17rem] text-[0.62rem] leading-relaxed tracking-[0.04em] text-muted/60">
               {t.wishPrivacy} · {t.wishMeta(text.trim().length, MAX_LENGTH)}
             </p>
             <button
               onClick={send}
-              disabled={text.trim().length < 2}
+              disabled={!canSend}
               className="rounded-full border border-accent/40 bg-accent/5 px-8 py-3.5 text-[0.95rem] tracking-[0.04em] text-accent transition-all duration-300 hover:border-accent/70 disabled:border-white/10 disabled:text-muted/40"
             >
               {t.wishSend}
@@ -165,7 +176,9 @@ export default function WishComposer({
           </div>
         </>
       ) : (
-        <p className="status-message mt-[12vh] max-w-[20rem] text-lg leading-relaxed font-light text-moon">
+        <p
+          className={`mt-[12vh] max-w-[20rem] text-lg leading-relaxed font-light text-moon ${phase === "leaving" ? "wish-dissolve-slow" : "status-message"}`}
+        >
           {t.wishSent}
         </p>
       )}

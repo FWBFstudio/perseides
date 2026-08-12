@@ -87,9 +87,8 @@ export interface Strings {
   wishPlaceholder: string;
   wishMeta: (length: number, max: number) => string;
   wishNamePlaceholder: string;
-  wishCityPlaceholder: string;
-  wishOptional: string;
   wishPrivacy: string;
+  madeBy: string;
   wishSend: string;
   wishSent: string;
   skyListening: string;
@@ -199,9 +198,8 @@ const fr: Strings = {
   wishPlaceholder: "Écris ton vœu…",
   wishMeta: (length, max) => `${length}/${max}`,
   wishNamePlaceholder: "Ton prénom",
-  wishCityPlaceholder: "Ta ville",
-  wishOptional: "Facultatif",
-  wishPrivacy: "Ton vœu sera public. Prénom et ville restent facultatifs.",
+  wishPrivacy: "Ton prénom et ton vœu seront publics. Rien d'autre n'est demandé.",
+  madeBy: "Réalisé par Yann",
   wishSend: "Confier mon vœu au ciel",
   wishSent: "Ton vœu a été confié au ciel.",
   skyListening: "Le ciel écoute…",
@@ -310,9 +308,8 @@ const en: Strings = {
   wishPlaceholder: "Write your wish…",
   wishMeta: (length, max) => `${length}/${max}`,
   wishNamePlaceholder: "Your first name",
-  wishCityPlaceholder: "Your city",
-  wishOptional: "Optional",
-  wishPrivacy: "Your wish will be public. Name and city are optional.",
+  wishPrivacy: "Your first name and wish will be public. Nothing else is asked.",
+  madeBy: "Made by Yann",
   wishSend: "Send it to the sky",
   wishSent: "Your wish has been sent into the night.",
   skyListening: "The sky is listening…",
