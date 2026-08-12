@@ -56,8 +56,23 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const lang = pickLang((await headers()).get("accept-language"));
   return (
-    <html lang={lang} className={`${geistSans.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html
+      lang={lang}
+      className={`${geistSans.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-full flex flex-col">
+        {/* Continuité de session : premier enfant du body, donc exécuté avant
+            que le reste du document ne soit parsé et peint. Si une analyse
+            restaurable existe, l'écran initial est masqué d'emblée. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var r=sessionStorage.getItem('perseides-last-analysis');if(r&&Date.now()-JSON.parse(r).at<43200000){document.documentElement.dataset.restoring='1'}}catch(e){}",
+          }}
+        />
+        {children}
+      </body>
     </html>
   );
 }

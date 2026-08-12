@@ -79,6 +79,7 @@ export interface Strings {
   noRecommendation: string;
   analyzedFooter: (count: number) => string;
   restart: string;
+  refreshConditions: string;
   safetyTitle: string;
   safetyNote: string;
   privacyLink: string;
@@ -192,6 +193,7 @@ const fr: Strings = {
   noRecommendation: "Aucune amélioration nette trouvée autour de toi ce soir.",
   analyzedFooter: (count) => `${count} points analysés`,
   restart: "Recommencer",
+  refreshConditions: "Actualiser les conditions",
   safetyTitle: "Avant de partir",
   privacyLink: "Confidentialité & sécurité",
   withLovable: "avec",
@@ -305,6 +307,7 @@ const en: Strings = {
   noRecommendation: "No clear improvement found around you tonight.",
   analyzedFooter: (count) => `${count} locations analyzed`,
   restart: "Start over",
+  refreshConditions: "Refresh conditions",
   safetyTitle: "Before you go",
   privacyLink: "Privacy & safety",
   withLovable: "with",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import type {
   Destination,
   MoonInfo,
@@ -8,6 +8,15 @@ import type {
   RecommendResponse,
 } from "@/types";
 import { STRINGS, type Lang, type Strings } from "@/lib/i18n";
+import {
+  clearAnalysis,
+  loadAnalysis,
+  saveAnalysis,
+} from "@/lib/session-results";
+
+/** Restauration avant le premier paint côté client, sans warning SSR. */
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 type Phase =
   | { name: "idle" }
@@ -88,6 +97,24 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
   const t = STRINGS[lang];
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [city, setCity] = useState("");
+  const [stale, setStale] = useState(false);
+  const [lastPosition, setLastPosition] = useState<{
+    lat: number;
+    lon: number;
+  } | null>(null);
+
+  // Continuité de session : le dernier résultat est restauré avant le paint,
+  // donc l'utilisateur ne voit jamais repasser l'écran initial.
+  useIsomorphicLayoutEffect(() => {
+    const restored = loadAnalysis();
+    if (restored) {
+      setPhase({ name: "done", data: restored.data });
+      setStale(restored.stale);
+      setLastPosition(restored.position);
+    }
+    // Le masque anti-flash posé par le script inline n'a plus lieu d'être.
+    delete document.documentElement.dataset.restoring;
+  }, []);
 
   async function analyze(position: { lat: number; lon: number }) {
     setPhase({ name: "analyzing" });
@@ -99,6 +126,9 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
       });
       if (!res.ok) throw new Error(`API ${res.status}`);
       const data = (await res.json()) as RecommendResponse;
+      saveAnalysis(data, position);
+      setLastPosition(position);
+      setStale(false);
       setPhase({ name: "done", data });
     } catch {
       setPhase({ name: "error", message: t.analysisFailed });
@@ -163,7 +193,7 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
 
   if (phase.name === "idle" || phase.name === "error") {
     return (
-      <div className="flex flex-col items-center gap-6">
+      <div className="analysis-entry flex flex-col items-center gap-6">
         <button
           onClick={findSpot}
           className="pressable rounded-full border border-accent/40 bg-accent/5 px-10 py-4 text-base tracking-[0.04em] text-accent hover:border-accent/70 hover:bg-accent/10"
@@ -225,7 +255,17 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
   }
 
   return (
-    <Results data={phase.data} t={t} onReset={() => setPhase({ name: "idle" })} />
+    <Results
+      data={phase.data}
+      t={t}
+      stale={stale}
+      onRefresh={lastPosition ? () => analyze(lastPosition) : undefined}
+      onReset={() => {
+        clearAnalysis();
+        setStale(false);
+        setPhase({ name: "idle" });
+      }}
+    />
   );
 }
 
@@ -499,10 +539,14 @@ function StayCard({ data, t }: { data: RecommendResponse; t: Strings }) {
 function Results({
   data,
   t,
+  stale,
+  onRefresh,
   onReset,
 }: {
   data: RecommendResponse;
   t: Strings;
+  stale: boolean;
+  onRefresh?: () => void;
   onReset: () => void;
 }) {
   const recos = data.recommendations ?? [];
@@ -572,12 +616,22 @@ function Results({
           {t.safetyNote}
         </p>
       </div>
-      <button
-        onClick={onReset}
-        className="pressable mt-1 px-3 py-2 text-sm tracking-[0.06em] text-muted underline-offset-4 hover:text-foreground"
-      >
-        {t.restart}
-      </button>
+      <div className="mt-1 flex flex-col items-center gap-2">
+        {stale && onRefresh && (
+          <button
+            onClick={onRefresh}
+            className="pressable rounded-full border border-accent/30 px-5 py-2.5 text-sm tracking-[0.04em] text-accent hover:border-accent/60"
+          >
+            {t.refreshConditions}
+          </button>
+        )}
+        <button
+          onClick={onReset}
+          className="pressable px-3 py-2 text-sm tracking-[0.06em] text-muted underline-offset-4 hover:text-foreground"
+        >
+          {t.restart}
+        </button>
+      </div>
     </div>
   );
 }

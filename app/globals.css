@@ -62,6 +62,13 @@ body {
   border-radius: 4px;
 }
 
+/* Anti-flash de continuité : quand une analyse restaurable existe, l'écran
+   initial est masqué dès le HTML serveur, avant même l'hydratation React.
+   Le masque est retiré par le composant, restauration réussie ou non. */
+html[data-restoring] .analysis-entry {
+  visibility: hidden;
+}
+
 /* Champ d'étoiles : deux couches de points en box-shadow, animées en opacité uniquement. */
 .starfield,
 .starfield::before,
