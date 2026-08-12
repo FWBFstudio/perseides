@@ -72,6 +72,16 @@ export interface Strings {
   noRecommendation: string;
   analyzedFooter: (count: number) => string;
   restart: string;
+  safetyNote: string;
+  wishCta: string;
+  skyCta: string;
+  wishTitle: string;
+  wishPrompt: string;
+  wishPlaceholder: string;
+  wishMeta: (length: number, max: number) => string;
+  wishSend: string;
+  wishSent: string;
+  skyListening: string;
 }
 
 const fr: Strings = {
@@ -159,6 +169,17 @@ const fr: Strings = {
   noRecommendation: "Aucune amélioration nette trouvée autour de toi ce soir.",
   analyzedFooter: (count) => `${count} points analysés`,
   restart: "Recommencer",
+  safetyNote:
+    "Perseides estime des conditions astronomiques à partir de modèles. Éclairage réel, accessibilité, horaires et sécurité du lieu ne sont pas vérifiés — juge sur place.",
+  wishCta: "Faire un vœu",
+  skyCta: "Voir les vœux du monde",
+  wishTitle: "Fais un vœu",
+  wishPrompt: "Qu'aimerais-tu confier au ciel ?",
+  wishPlaceholder: "Écris ton vœu…",
+  wishMeta: (length, max) => `Anonyme · public · ${length}/${max}`,
+  wishSend: "Confier mon vœu au ciel",
+  wishSent: "Ton vœu a été confié au ciel.",
+  skyListening: "Le ciel écoute…",
 };
 
 const en: Strings = {
@@ -245,6 +266,17 @@ const en: Strings = {
   noRecommendation: "No clear improvement found around you tonight.",
   analyzedFooter: (count) => `${count} locations analyzed`,
   restart: "Start over",
+  safetyNote:
+    "Perseides estimates astronomical conditions from models. Actual lighting, accessibility, opening hours and safety are not verified — use your judgment on site.",
+  wishCta: "Make a wish",
+  skyCta: "See the world's wishes",
+  wishTitle: "Make a wish",
+  wishPrompt: "What would you like to entrust to the sky?",
+  wishPlaceholder: "Write your wish…",
+  wishMeta: (length, max) => `Anonymous · public · ${length}/${max}`,
+  wishSend: "Send it to the sky",
+  wishSent: "Your wish has been sent into the night.",
+  skyListening: "The sky is listening…",
 };
 
 export const STRINGS: Record<Lang, Strings> = { fr, en };

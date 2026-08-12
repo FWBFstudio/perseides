@@ -529,6 +529,9 @@ function Results({
         {t.analyzedFooter(data.analyzedCount)} · {data.sources.weather} ·{" "}
         {data.sources.lightPollution} · {data.sources.places}
       </p>
+      <p className="max-w-[22rem] text-center text-[0.6rem] leading-relaxed text-muted/40">
+        {t.safetyNote}
+      </p>
       <button
         onClick={onReset}
         className="mt-1 text-sm tracking-[0.06em] text-muted underline-offset-4 transition-colors hover:text-foreground"
