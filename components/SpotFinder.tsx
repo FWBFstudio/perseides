@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { RecommendResponse, SpotResult } from "@/types";
+import type { Destination, Recommendation, RecommendResponse } from "@/types";
 
 type Phase =
   | { name: "idle" }
@@ -11,6 +11,12 @@ type Phase =
   | { name: "done"; data: RecommendResponse }
   | { name: "denied" }
   | { name: "error"; message: string };
+
+const ROLE_TITLES: Record<Recommendation["role"], string> = {
+  best: "Ton meilleur spot ce soir",
+  darkest: "Ciel le plus sombre",
+  closest: "Option proche",
+};
 
 /** Position de debug via ?pos=lat,lon — jamais stockée, lecture au clic uniquement. */
 function debugPosition(): { lat: number; lon: number } | null {
@@ -38,13 +44,33 @@ function locate(): Promise<{ lat: number; lon: number }> {
   });
 }
 
+/** URL de navigation la plus native possible : Plans sur iOS, geo: sur Android. */
+function navigationUrl(destination: Destination): string {
+  const { lat, lon, name } = destination;
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  if (/iPad|iPhone|iPod/.test(ua)) {
+    return `https://maps.apple.com/?daddr=${lat},${lon}&dirflg=d`;
+  }
+  if (/Android/.test(ua)) {
+    return `geo:${lat},${lon}?q=${lat},${lon}(${encodeURIComponent(name)})`;
+  }
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+}
+
+function cloudLabel(percent: number): string {
+  if (percent <= 10) return "Ciel dégagé";
+  if (percent <= 30) return "Peu nuageux";
+  if (percent <= 60) return "Assez nuageux";
+  return "Très nuageux";
+}
+
 export default function SpotFinder() {
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [city, setCity] = useState("");
 
   async function analyze(position: { lat: number; lon: number }) {
     setPhase({ name: "analyzing" });
-    const timer = setTimeout(() => setPhase({ name: "searching" }), 2500);
+    const timer = setTimeout(() => setPhase({ name: "searching" }), 2600);
     try {
       const res = await fetch("/api/recommend", {
         method: "POST",
@@ -170,55 +196,120 @@ export default function SpotFinder() {
   return <Results data={phase.data} onReset={() => setPhase({ name: "idle" })} />;
 }
 
-function SpotCard({
-  spot,
-  title,
-  highlight,
+function GoButton({
+  destination,
+  prominent,
 }: {
-  spot: SpotResult;
-  title: string;
-  highlight?: boolean;
+  destination: Destination;
+  prominent?: boolean;
 }) {
   return (
+    <a
+      href={navigationUrl(destination)}
+      className={
+        prominent
+          ? "mt-4 block w-full rounded-full border border-white/25 bg-white/5 py-3.5 text-center text-base tracking-[0.04em] text-foreground transition-colors hover:border-white/40 active:scale-[0.99]"
+          : "mt-3 block w-full rounded-full border border-white/12 py-2.5 text-center text-sm tracking-[0.04em] text-foreground/90 transition-colors hover:border-white/30"
+      }
+    >
+      Y aller
+    </a>
+  );
+}
+
+function DetailRow({
+  icon,
+  main,
+  detail,
+}: {
+  icon: string;
+  main: string;
+  detail?: string;
+}) {
+  return (
+    <div className="flex items-baseline gap-3">
+      <span aria-hidden className="w-5 shrink-0 text-sm">
+        {icon}
+      </span>
+      <span className="text-[0.95rem] text-foreground">{main}</span>
+      {detail && <span className="ml-auto text-xs text-muted">{detail}</span>}
+    </div>
+  );
+}
+
+function RecommendationCard({
+  reco,
+  prominent,
+}: {
+  reco: Recommendation;
+  prominent?: boolean;
+}) {
+  const { destination } = reco;
+  const showTown =
+    destination.confidence === "poi" && destination.town ? destination.town : null;
+  const distance =
+    reco.drivingMinutes !== null
+      ? `${reco.distanceKm} km · environ ${reco.drivingMinutes} min`
+      : `${reco.distanceKm} km`;
+
+  return (
     <article
-      className={`w-full rounded-2xl border px-5 py-4 text-left ${
-        highlight ? "border-white/20" : "border-white/8"
+      className={`w-full rounded-2xl border px-5 py-5 text-left ${
+        prominent ? "border-white/20" : "border-white/8"
       }`}
     >
-      <header className="flex items-baseline justify-between gap-3">
-        <h3 className="text-sm tracking-[0.12em] text-muted uppercase">{title}</h3>
-        <span
-          className={`text-2xl font-light ${highlight ? "text-moon" : "text-foreground"}`}
-        >
-          {spot.scoring.score}
-          <span className="ml-1 text-xs text-muted">/100</span>
-        </span>
-      </header>
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm text-muted">
-        {spot.distanceKm > 0 && (
-          <>
-            <dt>Distance</dt>
-            <dd className="text-right text-foreground">
-              {spot.distanceKm} km {spot.bearing ?? ""}
-            </dd>
-          </>
-        )}
-        <dt>Nuages cette nuit</dt>
-        <dd className="text-right text-foreground">{spot.weather.meanCloudCover} %</dd>
-        <dt>Ciel</dt>
-        <dd className="text-right text-foreground">{spot.lightCategory}</dd>
-        {spot.light.mpsas > 0 && (
-          <>
-            <dt>Luminosité</dt>
-            <dd className="text-right text-foreground">
-              {spot.light.mpsas} mag/arcsec²
-            </dd>
-          </>
-        )}
-      </dl>
-      <p className="mt-3 font-mono text-[0.65rem] text-muted/50">
-        {spot.lat}, {spot.lon}
+      <p className="text-[0.65rem] tracking-[0.16em] text-muted uppercase">
+        {ROLE_TITLES[reco.role]}
       </p>
+      <h3
+        className={`mt-1.5 leading-snug font-light ${
+          prominent ? "text-2xl text-moon" : "text-lg text-foreground"
+        }`}
+      >
+        {destination.name}
+        {showTown && (
+          <span className="text-muted"> · près de {showTown}</span>
+        )}
+      </h3>
+      <p className="mt-1 text-sm text-muted">
+        {reco.conditions} ·{" "}
+        <span className="text-foreground">{reco.score}/100</span>
+      </p>
+
+      <div className="mt-4 flex flex-col gap-2.5">
+        <DetailRow
+          icon="🌌"
+          main={reco.sky.label}
+          detail={
+            reco.light.mpsas > 0
+              ? `${String(reco.light.mpsas).replace(".", ",")} mag/arcsec²`
+              : undefined
+          }
+        />
+        <DetailRow
+          icon="☁️"
+          main={cloudLabel(reco.weather.meanCloudCover)}
+          detail={`${reco.weather.meanCloudCover} % de nuages`}
+        />
+        <DetailRow icon="🚗" main={distance} />
+      </div>
+
+      {prominent && reco.improvement && (
+        <p className="mt-3 text-sm leading-relaxed text-moon/90">
+          {reco.improvement}
+        </p>
+      )}
+      {!prominent && (
+        <p className="mt-3 text-xs leading-relaxed text-muted">{reco.reason}</p>
+      )}
+      {destination.confidence === "area" && (
+        <p className="mt-2 text-xs leading-relaxed text-muted/70">
+          Zone estimée : repère un bord de route ou un chemin dégagé une fois sur
+          place.
+        </p>
+      )}
+
+      <GoButton destination={destination} prominent={prominent} />
     </article>
   );
 }
@@ -230,17 +321,35 @@ function Results({
   data: RecommendResponse;
   onReset: () => void;
 }) {
-  const [bestSpot, ...alternatives] = data.best;
+  const [best, ...others] = data.recommendations ?? [];
   return (
     <div className="flex w-full max-w-md flex-col items-center gap-4 pb-10">
-      <SpotCard spot={bestSpot} title="Ton meilleur secteur" highlight />
-      {alternatives.map((spot, index) => (
-        <SpotCard key={index} spot={spot} title={`Alternative ${index + 1}`} />
+      {best ? (
+        <RecommendationCard reco={best} prominent />
+      ) : (
+        <p className="text-sm text-muted">
+          Aucune amélioration nette trouvée autour de toi ce soir.
+        </p>
+      )}
+      {others.map((reco) => (
+        <RecommendationCard key={reco.role} reco={reco} />
       ))}
-      <SpotCard spot={data.current} title="Ta position actuelle" />
+
+      <div className="w-full rounded-2xl border border-white/8 px-5 py-4 text-left">
+        <p className="text-[0.65rem] tracking-[0.16em] text-muted uppercase">
+          Ta position actuelle
+        </p>
+        <p className="mt-1.5 text-sm text-muted">
+          {data.current.conditions} ·{" "}
+          <span className="text-foreground">{data.current.score}/100</span> ·{" "}
+          {data.current.sky.label.toLowerCase()} ·{" "}
+          {data.current.weather.meanCloudCover} % de nuages
+        </p>
+      </div>
+
       <p className="max-w-[22rem] text-center text-[0.65rem] leading-relaxed text-muted/50">
-        {data.analyzedCount} points analysés · Météo : {data.sources.weather} ·{" "}
-        {data.sources.lightPollution}
+        {data.analyzedCount} points analysés · {data.sources.weather} ·{" "}
+        {data.sources.lightPollution} · {data.sources.places}
       </p>
       <button
         onClick={onReset}

@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { generateCandidates } from "@/lib/candidates";
 import {
   getLightPollution,
-  lightPollutionCategory,
   LIGHT_POLLUTION_SOURCE,
 } from "@/lib/providers/light-pollution";
 import {
@@ -11,6 +10,8 @@ import {
   WEATHER_SOURCE,
 } from "@/lib/providers/weather";
 import { scoreSpot } from "@/lib/scoring";
+import { classifySky, conditionsLabel } from "@/lib/sky-quality";
+import { buildRecommendations, selectSpots } from "@/lib/recommend";
 import type { RecommendResponse, SpotResult } from "@/types";
 
 export const runtime = "nodejs";
@@ -56,7 +57,6 @@ export async function POST(request: Request) {
       light: light
         ? { ratio: +light.ratio.toFixed(2), mpsas: +light.mpsas.toFixed(2) }
         : { ratio: -1, mpsas: -1 },
-      lightCategory: light ? lightPollutionCategory(light) : "Donnée indisponible",
       weather: {
         meanCloudCover: Math.round(weather.meanCloudCover),
         totalPrecipitation: +weather.totalPrecipitation.toFixed(1),
@@ -66,22 +66,30 @@ export async function POST(request: Request) {
   });
 
   const current = results[0];
-  const best = results
+  const ranked = results
     .slice(1)
     .sort(
-      (a, b) =>
-        b.scoring.score - a.scoring.score || a.distanceKm - b.distanceKm
-    )
-    .slice(0, 3);
+      (a, b) => b.scoring.score - a.scoring.score || a.distanceKm - b.distanceKm
+    );
+
+  const picks = selectSpots(ranked, current);
+  const recommendations = await buildRecommendations({ lat, lon }, picks, current);
 
   const response: RecommendResponse = {
-    current,
-    best,
+    current: {
+      score: current.scoring.score,
+      conditions: conditionsLabel(current.scoring.score),
+      sky: classifySky(current.light.mpsas > 0 ? current.light : null),
+      light: current.light,
+      weather: current.weather,
+    },
+    recommendations,
     analyzedCount: results.length,
     nightWindow: tonightWindow(),
     sources: {
       weather: WEATHER_SOURCE,
       lightPollution: LIGHT_POLLUTION_SOURCE,
+      places: "OpenStreetMap (Overpass, Nominatim)",
     },
   };
 

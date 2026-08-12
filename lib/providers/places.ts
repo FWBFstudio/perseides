@@ -1,0 +1,213 @@
+import type { Coordinates, Destination } from "@/types";
+import { getLightPollution } from "@/lib/providers/light-pollution";
+
+/**
+ * Transformation des zones astronomiques en destinations humaines.
+ *
+ * 1. Overpass (OpenStreetMap) : UNE requête groupée pour toutes les zones
+ *    (le serveur public limite les requêtes concurrentes par IP) — lieux
+ *    publics accessibles dans un rayon de 3,5 km : points de vue, aires de
+ *    pique-nique, aires de repos, parkings non privés.
+ * 2. Garde-fou ciel : le lieu retenu est ré-échantillonné dans l'atlas de
+ *    pollution lumineuse ; il est rejeté si son ciel est nettement plus
+ *    lumineux que celui de la zone (perte > 0.3 mag/arcsec²).
+ * 3. Nominatim (reverse, niveau commune) nomme la zone. Sans POI fiable, la
+ *    destination reste honnête : « Zone favorable près de [commune] ».
+ */
+
+const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+const NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse";
+const USER_AGENT = "Perseides/0.1 (https://perseides-snowy.vercel.app)";
+const SEARCH_RADIUS_M = 3500;
+/** Perte de ciel maximale tolérée entre la zone et le POI (mag/arcsec²). */
+const MAX_SKY_LOSS = 0.3;
+
+interface OverpassElement {
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+}
+
+interface RankedPoi extends Coordinates {
+  kind: string;
+  label: string;
+  name: string | null;
+  rank: number;
+}
+
+const POI_KINDS: {
+  match: (tags: Record<string, string>) => boolean;
+  kind: string;
+  label: string;
+  preference: number;
+}[] = [
+  {
+    match: (t) => t.tourism === "viewpoint",
+    kind: "viewpoint",
+    label: "Point de vue",
+    preference: 3,
+  },
+  {
+    match: (t) => t.tourism === "picnic_site",
+    kind: "picnic_site",
+    label: "Aire de pique-nique",
+    preference: 2.5,
+  },
+  {
+    match: (t) => t.amenity === "parking",
+    kind: "parking",
+    label: "Parking",
+    preference: 1.5,
+  },
+];
+
+function haversineKm(a: Coordinates, b: Coordinates): number {
+  const R = 6371;
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLon = ((b.lon - a.lon) * Math.PI) / 180;
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((a.lat * Math.PI) / 180) *
+      Math.cos((b.lat * Math.PI) / 180) *
+      Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+/** Une seule requête Overpass pour toutes les zones (limite d'IP du serveur public). */
+async function overpassPoisAllZones(
+  zones: Coordinates[]
+): Promise<OverpassElement[]> {
+  const clauses = zones
+    .flatMap((zone) => {
+      const around = `around:${SEARCH_RADIUS_M},${zone.lat.toFixed(5)},${zone.lon.toFixed(5)}`;
+      return [
+        `nwr(${around})["tourism"="viewpoint"];`,
+        `nwr(${around})["tourism"="picnic_site"];`,
+        `nwr(${around})["amenity"="parking"]["access"!="private"]["access"!="no"];`,
+      ];
+    })
+    .join("\n");
+  const query = `[out:json][timeout:10];(${clauses});out center 80;`;
+
+  try {
+    const res = await fetch(OVERPASS_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": USER_AGENT,
+      },
+      body: `data=${encodeURIComponent(query)}`,
+      signal: AbortSignal.timeout(11000),
+    });
+    if (!res.ok) {
+      console.warn(`[places] Overpass HTTP ${res.status}`);
+      return [];
+    }
+    const json = (await res.json()) as { elements?: OverpassElement[] };
+    return json.elements ?? [];
+  } catch (error) {
+    console.warn(`[places] Overpass indisponible: ${(error as Error).message}`);
+    return [];
+  }
+}
+
+/** Nom de la commune la plus proche (Nominatim, niveau commune). */
+async function nearestTown(point: Coordinates): Promise<string | null> {
+  try {
+    const params = new URLSearchParams({
+      lat: point.lat.toFixed(5),
+      lon: point.lon.toFixed(5),
+      format: "jsonv2",
+      zoom: "10",
+      "accept-language": "fr",
+    });
+    const res = await fetch(`${NOMINATIM_URL}?${params}`, {
+      headers: { "User-Agent": USER_AGENT },
+      next: { revalidate: 86400 },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { name?: string };
+    return json.name || null;
+  } catch {
+    return null;
+  }
+}
+
+function rankPoisNear(zone: Coordinates, elements: OverpassElement[]): RankedPoi[] {
+  return elements
+    .flatMap((el) => {
+      const tags = el.tags ?? {};
+      const kind = POI_KINDS.find((k) => k.match(tags));
+      const lat = el.lat ?? el.center?.lat;
+      const lon = el.lon ?? el.center?.lon;
+      if (!kind || lat === undefined || lon === undefined) return [];
+      const distKm = haversineKm(zone, { lat, lon });
+      if (distKm > SEARCH_RADIUS_M / 1000) return [];
+      return [
+        {
+          lat,
+          lon,
+          kind: kind.kind,
+          label: kind.label,
+          name: tags.name || null,
+          // Préférence de type, bonus si nommé, malus distance à la zone.
+          rank: kind.preference + (tags.name ? 0.75 : 0) - distKm * 0.4,
+        },
+      ];
+    })
+    .sort((a, b) => b.rank - a.rank);
+}
+
+async function resolveZone(
+  zone: Coordinates,
+  zoneMpsas: number | null,
+  elements: OverpassElement[]
+): Promise<Destination> {
+  const town = await nearestTown(zone);
+
+  // Garde-fou ciel : premier POI dont le ciel reste comparable à la zone.
+  for (const poi of rankPoisNear(zone, elements).slice(0, 6)) {
+    const light = await getLightPollution(poi);
+    if (
+      zoneMpsas === null ||
+      (light !== null && light.mpsas >= zoneMpsas - MAX_SKY_LOSS)
+    ) {
+      return {
+        lat: +poi.lat.toFixed(5),
+        lon: +poi.lon.toFixed(5),
+        name: poi.name ?? poi.label,
+        kind: poi.kind,
+        town,
+        confidence: "poi",
+        mpsas: light ? +light.mpsas.toFixed(2) : null,
+      };
+    }
+  }
+
+  // Aucun lieu fiable : on reste honnête, la destination est la zone elle-même.
+  return {
+    lat: +zone.lat.toFixed(4),
+    lon: +zone.lon.toFixed(4),
+    name: town ? `Zone favorable près de ${town}` : "Zone favorable",
+    kind: "area",
+    town,
+    confidence: "area",
+    mpsas: zoneMpsas,
+  };
+}
+
+/**
+ * Résout toutes les zones en destinations : un appel Overpass groupé, puis
+ * résolution par zone (Nominatim + garde-fou ciel).
+ */
+export async function findDestinations(
+  zones: { zone: Coordinates; zoneMpsas: number | null }[]
+): Promise<Destination[]> {
+  if (zones.length === 0) return [];
+  const elements = await overpassPoisAllZones(zones.map((z) => z.zone));
+  return Promise.all(
+    zones.map(({ zone, zoneMpsas }) => resolveZone(zone, zoneMpsas, elements))
+  );
+}
