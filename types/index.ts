@@ -45,7 +45,7 @@ export interface SpotResult extends Candidate {
   weatherHours: WeatherHour[];
   scoring: SpotScore;
   /** Meilleure fenêtre d'observation du lieu ("HH:MM" locales). */
-  window: { start: string; end: string; wholeNight: boolean };
+  window: { start: string; end: string; wholeNight: boolean; peak: string };
 }
 
 /** Lieu réel (ou zone honnête) vers lequel envoyer l'utilisateur. */
@@ -120,9 +120,28 @@ export interface CurrentPosition {
   window: { start: string; end: string; wholeNight: boolean };
 }
 
+/** Guidage d'observation de la pluie de météores pour la nuit analysée. */
+export interface ShowerGuidance {
+  /** Meilleur créneau et son pic ("HH:MM" locales). */
+  window: { start: string; end: string; peak: string };
+  /** Hauteur du radiant au pic du créneau, en degrés. */
+  radiantAltitude: number;
+  /** Point cardinal du radiant au pic. */
+  radiantCardinal: string;
+  /** Direction conseillée pour le regard (radiant gardé sur le côté). */
+  viewingCardinal: string;
+  /** Hauteur de regard conseillée, en degrés. */
+  viewingAltitude: number;
+  /** Le radiant reste-t-il sous l'horizon sur toute la fenêtre ? */
+  belowHorizon: boolean;
+  /** Le créneau est-il déjà commencé au moment de la requête ? */
+  isNow: boolean;
+}
+
 export interface RecommendResponse {
   decision: Decision;
   moon: MoonInfo;
+  shower: ShowerGuidance;
   current: CurrentPosition;
   /** decision "stay" : au plus 1 carte d'information (best_sky) ; "move" : 1–3 rôles distincts. */
   recommendations: Recommendation[];

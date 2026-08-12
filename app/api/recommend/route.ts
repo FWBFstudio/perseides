@@ -9,7 +9,9 @@ import {
   tonightWindow,
   WEATHER_SOURCE,
 } from "@/lib/providers/weather";
-import { moonForNight } from "@/lib/providers/moon";
+import { darknessFactor, moonForNight, parisDate } from "@/lib/providers/moon";
+import { CURRENT_SHOWER } from "@/lib/events/showers";
+import { radiantState, viewingDirection, RADIANT_MODEL } from "@/lib/astro/radiant";
 import { lightScoreOf } from "@/lib/scoring";
 import { bestObservingWindow } from "@/lib/observation";
 import { skyRank } from "@/lib/sky-quality";
@@ -67,6 +69,18 @@ export async function POST(request: Request) {
   }
   const moon = moonForNight(lat, lon, moonHourTimes);
 
+  // Hauteur du radiant heure par heure : elle décide du meilleur moment,
+  // jamais du meilleur endroit (elle est identique à l'échelle des candidats).
+  const hourTimes = weathers[0]?.hours.map((h) => h.time) ?? [];
+  const radiantByHour = hourTimes.map((t) =>
+    radiantState(CURRENT_SHOWER, lat, lon, parisDate(t))
+  );
+  // Une heure ne vaut que si le ciel y est réellement noir : le crépuscule
+  // astronomique borne la fin de nuit, quel que soit la hauteur du radiant.
+  const radiantFactors = radiantByHour.map(
+    (r, i) => r.factor * darknessFactor(lat, lon, parisDate(hourTimes[i]))
+  );
+
   const results: SpotResult[] = candidates.map((candidate, i) => {
     const light = lights[i];
     const { summary, hours } = weathers[i];
@@ -74,7 +88,8 @@ export async function POST(request: Request) {
     const window = bestObservingWindow(
       light?.mpsas ?? null,
       hours,
-      moon.hourlyImpact
+      moon.hourlyImpact,
+      radiantFactors
     );
     return {
       ...candidate,
@@ -97,6 +112,7 @@ export async function POST(request: Request) {
         start: window.start,
         end: window.end,
         wholeNight: window.wholeNight,
+        peak: window.peak,
       },
     };
   });
@@ -109,8 +125,45 @@ export async function POST(request: Request) {
     current
   );
 
+  // Guidage : orienté sur le pic du créneau retenu pour la position actuelle.
+  const currentWindow = current.window;
+  const peakIndex = Math.max(
+    0,
+    hourTimes.findIndex((t) => t.slice(11, 16) === currentWindow.peak)
+  );
+  const peakRadiant = radiantByHour[peakIndex] ?? radiantByHour[0];
+  const viewing = viewingDirection(peakRadiant?.azimuth ?? 45);
+  const nowLocal = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date());
+  const inWindow = (() => {
+    const toMin = (v: string) => {
+      const [h, m] = v.split(":").map(Number);
+      // La nuit franchit minuit : on ramène les heures du matin après 24h.
+      return (h < 12 ? h + 24 : h) * 60 + m;
+    };
+    const n = toMin(nowLocal);
+    return n >= toMin(currentWindow.start) && n <= toMin(currentWindow.end);
+  })();
+
   const response: RecommendResponse = {
     decision: selection.decision,
+    shower: {
+      window: {
+        start: currentWindow.start,
+        end: currentWindow.end,
+        peak: currentWindow.peak,
+      },
+      radiantAltitude: Math.round(peakRadiant?.altitude ?? 0),
+      radiantCardinal: peakRadiant?.cardinal ?? "NE",
+      viewingCardinal: viewing.cardinal,
+      viewingAltitude: RADIANT_MODEL.recommendedViewingAltitudeDeg,
+      belowHorizon: radiantByHour.every((r) => r.belowHorizon),
+      isNow: inWindow,
+    },
     moon: {
       illumination: moon.illumination,
       riseLocal: moon.riseLocal,

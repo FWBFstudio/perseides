@@ -19,6 +19,11 @@ import type { WeatherHour } from "@/types";
  * dont la qualité reste à ≤ 8 points du pic. La qualité de nuit d'un lieu est
  * la moyenne de sa meilleure fenêtre : c'est elle qui alimente la décision de
  * déplacement (on compare ce qui est réellement accessible cette nuit).
+ *
+ * Depuis le sprint 5, le CHOIX des heures tient aussi compte de la hauteur du
+ * radiant (lib/astro/radiant.ts). La qualité RETOURNÉE reste celle du lieu
+ * (skyglow + météo + lune) : le radiant est identique pour tous les spots à
+ * cette échelle, il détermine le moment, pas l'endroit où aller.
  */
 
 export const OBSERVATION_WEIGHTS = {
@@ -48,6 +53,8 @@ export interface ObservationWindow {
   meanCloudCover: number;
   /** La fenêtre couvre-t-elle (presque) toute la nuit analysée ? */
   wholeNight: boolean;
+  /** Heure locale du meilleur moment ("HH:MM"), au sein de la fenêtre. */
+  peak: string;
 }
 
 function clamp01(x: number): number {
@@ -93,28 +100,40 @@ function endOfHour(isoLocal: string): string {
 export function bestObservingWindow(
   siteMpsas: number | null,
   hours: WeatherHour[],
-  moonImpacts: number[]
+  moonImpacts: number[],
+  /** Part de l'activité accessible par heure (hauteur du radiant), 0 à 1. */
+  radiantFactors?: number[]
 ): ObservationWindow {
   if (hours.length === 0) {
-    return { start: "22:00", end: "05:00", quality: 0, meanCloudCover: 100, wholeNight: true };
+    return {
+      start: "22:00",
+      end: "05:00",
+      quality: 0,
+      meanCloudCover: 100,
+      wholeNight: true,
+      peak: "02:00",
+    };
   }
   const mpsas = siteMpsas !== null && siteMpsas > 0 ? siteMpsas : MPSAS_FALLBACK;
 
   const qualities = hours.map((hour, i) =>
     hourQuality(mpsas, hour, moonImpacts[i] ?? 0)
   );
+  // Classement des heures : la qualité du ciel pondérée par la part de
+  // l'activité réellement accessible. Une heure au radiant sous l'horizon
+  // ne peut pas être la meilleure, même sous un ciel parfait.
+  const ranked = radiantFactors
+    ? qualities.map((q, i) => q * (0.25 + 0.75 * (radiantFactors[i] ?? 1)))
+    : qualities;
   let peak = 0;
-  for (let i = 1; i < qualities.length; i++) {
-    if (qualities[i] > qualities[peak]) peak = i;
+  for (let i = 1; i < ranked.length; i++) {
+    if (ranked[i] > ranked[peak]) peak = i;
   }
 
   let start = peak;
   let end = peak;
-  while (start > 0 && qualities[start - 1] >= qualities[peak] - WINDOW_TOLERANCE) start--;
-  while (
-    end < qualities.length - 1 &&
-    qualities[end + 1] >= qualities[peak] - WINDOW_TOLERANCE
-  )
+  while (start > 0 && ranked[start - 1] >= ranked[peak] - WINDOW_TOLERANCE) start--;
+  while (end < ranked.length - 1 && ranked[end + 1] >= ranked[peak] - WINDOW_TOLERANCE)
     end++;
 
   const slice = qualities.slice(start, end + 1);
@@ -127,5 +146,6 @@ export function bestObservingWindow(
       cloudSlice.reduce((a, h) => a + h.cloudCover, 0) / cloudSlice.length
     ),
     wholeNight: end - start >= hours.length - 2,
+    peak: hhmm(hours[peak].time),
   };
 }

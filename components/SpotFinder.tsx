@@ -8,6 +8,7 @@ import type {
   RecommendResponse,
 } from "@/types";
 import { STRINGS, type Lang, type Strings } from "@/lib/i18n";
+import ShowerGuidanceCard from "@/components/ShowerGuidance";
 import {
   clearAnalysis,
   loadAnalysis,
@@ -588,6 +589,15 @@ function Results({
           />
         </div>
       ))}
+
+      {data.shower && (
+        <div
+          className="text-reveal w-full"
+          style={{ animationDelay: `${0.3 + others.length * 0.1}s` }}
+        >
+          <ShowerGuidanceCard shower={data.shower} t={t} />
+        </div>
+      )}
 
       {!stay && (
         <div className="text-reveal mt-1 w-full px-2 text-left [animation-delay:0.42s]">

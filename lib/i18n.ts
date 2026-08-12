@@ -80,6 +80,18 @@ export interface Strings {
   analyzedFooter: (count: number) => string;
   restart: string;
   refreshConditions: string;
+  tonightTitle: string;
+  bestWindowLabel: string;
+  whereToLookLabel: string;
+  cardinals: Record<string, string>;
+  compassLetters: { N: string; E: string; S: string; W: string };
+  lookAdvice: (direction: string) => string;
+  lookHeightHint: string;
+  tooEarly: (start: string) => string;
+  goodTimeNow: string;
+  radiantDetail: (deg: number) => string;
+  radiantBelowHorizon: string;
+  darkAdaptHint: string;
   safetyTitle: string;
   safetyNote: string;
   privacyLink: string;
@@ -196,6 +208,31 @@ const fr: Strings = {
   analyzedFooter: (count) => `${count} points analysés`,
   restart: "Recommencer",
   refreshConditions: "Actualiser les conditions",
+  tonightTitle: "Ce soir",
+  bestWindowLabel: "Meilleur créneau",
+  whereToLookLabel: "Où regarder",
+  cardinals: {
+    N: "Nord",
+    NE: "Nord-Est",
+    E: "Est",
+    SE: "Sud-Est",
+    S: "Sud",
+    SW: "Sud-Ouest",
+    W: "Ouest",
+    NW: "Nord-Ouest",
+  },
+  compassLetters: { N: "N", E: "E", S: "S", W: "O" },
+  lookAdvice: (direction) => `Regarde vers le ${direction.toLowerCase()}`,
+  lookHeightHint:
+    "Regarde à mi-hauteur du ciel, largement, sans fixer un point précis.",
+  tooEarly: (start) =>
+    `Tu peux déjà en voir quelques-unes, mais les conditions seront meilleures après ${start}.`,
+  goodTimeNow: "C'est le bon moment.",
+  radiantDetail: (deg) => `Radiant à ${deg}° au-dessus de l'horizon`,
+  radiantBelowHorizon:
+    "Le radiant reste sous l'horizon cette nuit depuis ta position.",
+  darkAdaptHint:
+    "Laisse tes yeux s'habituer à l'obscurité pendant une vingtaine de minutes.",
   safetyTitle: "Avant de partir",
   privacyLink: "Confidentialité & sécurité",
   withLovable: "avec",
@@ -312,6 +349,31 @@ const en: Strings = {
   analyzedFooter: (count) => `${count} locations analyzed`,
   restart: "Start over",
   refreshConditions: "Refresh conditions",
+  tonightTitle: "Tonight",
+  bestWindowLabel: "Best viewing",
+  whereToLookLabel: "Where to look",
+  cardinals: {
+    N: "North",
+    NE: "North-East",
+    E: "East",
+    SE: "South-East",
+    S: "South",
+    SW: "South-West",
+    W: "West",
+    NW: "North-West",
+  },
+  compassLetters: { N: "N", E: "E", S: "S", W: "W" },
+  lookAdvice: (direction) => `Look towards the ${direction.toLowerCase()}`,
+  lookHeightHint:
+    "Look about halfway up the sky, broadly, without fixing on one point.",
+  tooEarly: (start) =>
+    `You may already catch a few, but conditions get better after ${start}.`,
+  goodTimeNow: "Now is a great time.",
+  radiantDetail: (deg) => `Radiant ${deg}° above the horizon`,
+  radiantBelowHorizon:
+    "The radiant stays below the horizon tonight from your location.",
+  darkAdaptHint:
+    "Let your eyes adjust to the dark for about twenty minutes.",
   safetyTitle: "Before you go",
   privacyLink: "Privacy & safety",
   withLovable: "with",

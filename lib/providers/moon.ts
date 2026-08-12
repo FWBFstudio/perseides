@@ -40,6 +40,19 @@ export interface MoonNight {
   hourlyImpact: number[];
 }
 
+/**
+ * Part d'obscurité astronomique d'une heure, 0 à 1.
+ * Le ciel n'est pleinement noir qu'une fois le Soleil sous -18 degrés
+ * (crépuscule astronomique) ; entre -12 et -18 il s'éclaircit progressivement.
+ * Sans ce facteur, le moteur pouvait recommander une fin de nuit déjà claire.
+ */
+export function darknessFactor(lat: number, lon: number, date: Date): number {
+  const sunAlt = (SunCalc.getPosition(date, lat, lon).altitude * 180) / Math.PI;
+  if (sunAlt >= -12) return 0;
+  if (sunAlt <= -18) return 1;
+  return (-12 - sunAlt) / 6;
+}
+
 /** Convertit une heure locale Europe/Paris "YYYY-MM-DDTHH:MM" en Date UTC. */
 export function parisDate(isoLocal: string): Date {
   for (const offset of ["+02:00", "+01:00"]) {
