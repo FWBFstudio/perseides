@@ -74,24 +74,36 @@ function haversineKm(a: Coordinates, b: Coordinates): number {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-/** Une seule requête Overpass pour toutes les zones (limite d'IP du serveur public). */
+/** Rayon réduit pour les surfaces ouvertes (coût Overpass ∝ aire). */
+const OPEN_AREA_RADIUS_M = 2000;
+
+/**
+ * Une seule requête Overpass pour toutes les zones (limite d'IP du serveur
+ * public). Les clauses « surfaces » (prairies, terrains ouverts) sont chères :
+ * elles ne sont demandées que pour les zones `wantOpen` (candidates au
+ * meilleur cadre local), en `way` uniquement et sur un rayon réduit.
+ */
 async function overpassPoisAllZones(
-  zones: Coordinates[]
+  zones: { point: Coordinates; wantOpen: boolean }[]
 ): Promise<OverpassElement[]> {
   const clauses = zones
-    .flatMap((zone) => {
-      const around = `around:${SEARCH_RADIUS_M},${zone.lat.toFixed(5)},${zone.lon.toFixed(5)}`;
-      // Les surfaces (meadow/grassland/recreation) sont limitées aux `way` :
-      // les relations multipolygones rendent la requête beaucoup trop chère.
-      return [
+    .flatMap(({ point, wantOpen }) => {
+      const around = `around:${SEARCH_RADIUS_M},${point.lat.toFixed(5)},${point.lon.toFixed(5)}`;
+      const aroundOpen = `around:${OPEN_AREA_RADIUS_M},${point.lat.toFixed(5)},${point.lon.toFixed(5)}`;
+      const base = [
         `nwr(${around})["tourism"="viewpoint"];`,
         `nwr(${around})["tourism"="picnic_site"];`,
-        `way(${around})["landuse"="meadow"]["access"!="private"];`,
-        `way(${around})["natural"="grassland"]["access"!="private"];`,
         `nwr(${around})["tourism"="camp_site"]["access"!="private"];`,
-        `way(${around})["landuse"="recreation_ground"]["access"!="private"];`,
         `nwr(${around})["amenity"="parking"]["access"!="private"]["access"!="no"];`,
       ];
+      if (wantOpen) {
+        base.push(
+          `way(${aroundOpen})["landuse"="meadow"]["access"!="private"];`,
+          `way(${aroundOpen})["natural"="grassland"]["access"!="private"];`,
+          `way(${aroundOpen})["landuse"="recreation_ground"]["access"!="private"];`
+        );
+      }
+      return base;
     })
     .join("\n");
   const query = `[out:json][timeout:10];(${clauses});out center 200;`;
@@ -205,13 +217,16 @@ async function resolveZone(
 
 /**
  * Résout toutes les zones en destinations : un appel Overpass groupé, puis
- * résolution par zone (Nominatim + garde-fou ciel).
+ * résolution par zone (Nominatim + garde-fou ciel). `wantOpen` active la
+ * recherche de surfaces ouvertes (prairies…) pour cette zone.
  */
 export async function findDestinations(
-  zones: { zone: Coordinates; zoneMpsas: number | null }[]
+  zones: { zone: Coordinates; zoneMpsas: number | null; wantOpen?: boolean }[]
 ): Promise<Destination[]> {
   if (zones.length === 0) return [];
-  const elements = await overpassPoisAllZones(zones.map((z) => z.zone));
+  const elements = await overpassPoisAllZones(
+    zones.map((z) => ({ point: z.zone, wantOpen: z.wantOpen === true }))
+  );
   return Promise.all(
     zones.map(({ zone, zoneMpsas }) => resolveZone(zone, zoneMpsas, elements))
   );

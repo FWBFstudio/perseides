@@ -250,9 +250,10 @@ export async function buildRecommendations(
   if (picks.length === 0) return [];
 
   const destinations = await findDestinations(
-    picks.map(({ assessed }) => ({
+    picks.map(({ role, assessed }) => ({
       zone: { lat: assessed.spot.lat, lon: assessed.spot.lon },
       zoneMpsas: assessed.spot.light.mpsas > 0 ? assessed.spot.light.mpsas : null,
+      wantOpen: role === "local_setting",
     }))
   );
 
