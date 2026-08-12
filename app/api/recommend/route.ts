@@ -16,6 +16,7 @@ import { lightScoreOf } from "@/lib/scoring";
 import { bestObservingWindow } from "@/lib/observation";
 import { skyRank } from "@/lib/sky-quality";
 import { buildRecommendations, decide } from "@/lib/recommend";
+import { getRouteAccess, isReachable } from "@/lib/providers/routing";
 import type { RecommendResponse, SpotResult } from "@/types";
 
 export const runtime = "nodejs";
@@ -48,9 +49,10 @@ export async function POST(request: Request) {
 
   const candidates = generateCandidates({ lat, lon });
 
-  const [weathers, lights] = await Promise.all([
+  const [weathers, lights, routeAccess] = await Promise.all([
     getNightWeather(candidates),
     Promise.all(candidates.map((c) => getLightPollution(c))),
+    getRouteAccess({ lat, lon }, candidates),
   ]);
 
   // Lune : calculée une fois à la position utilisateur (variation négligeable
@@ -118,7 +120,17 @@ export async function POST(request: Request) {
   });
 
   const current = results[0];
-  const selection = decide(results.slice(1), current);
+
+  // GARDE-FOU TERRE / EAU. L'échantillonnage radial place des points sans
+  // savoir ce qu'il y a dessous : autour d'une ville côtière, une partie tombe
+  // en mer, où l'absence d'éclairage donne mécaniquement les meilleurs scores.
+  // Un candidat qu'aucune route n'atteint ne peut pas être une destination,
+  // quelle que soit la qualité de son ciel. Le filtre ne touche à aucun score :
+  // il retire des candidats, et le moteur choisit parmi ce qui reste.
+  const reachable = results
+    .slice(1)
+    .filter((_, i) => isReachable(routeAccess.access[i + 1]));
+  const selection = decide(reachable, current);
   const recommendations = await buildRecommendations(
     { lat, lon },
     selection,

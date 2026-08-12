@@ -44,10 +44,23 @@ export interface Strings {
   stayGoodBody: string;
   stayLimitedBody: string;
   moreOptions: string;
+  moreOptionsHint: string;
+  gainTitle: string;
+  hereLabel: string;
+  thereLabel: string;
+  scoreOutOf: (score: number) => string;
+  comparisonSpoken: (
+    here: string,
+    there: string,
+    place: string,
+    ratio: string | null
+  ) => string;
+  distanceAside: (km: number) => string;
   furtherAfield: string;
-  driveTime: (minutes: number, km: number) => string;
+  driveMinutes: (minutes: number) => string;
   distanceOnly: (km: number) => string;
   proofDarker: (ratio: string) => string;
+  darkerShort: (ratio: string) => string;
   qualityProof: (sky: string, score: number) => string;
   conditionsLine: (weather: string, moon: string) => string;
   roleTitles: {
@@ -80,8 +93,6 @@ export interface Strings {
   areaName: (town: string | null) => string;
   areaHint: string;
   kindNames: Record<string, string>;
-  currentTitle: string;
-  currentLine: (score: number, sky: string, clouds: number) => string;
   noRecommendation: string;
   analyzedFooter: (count: number) => string;
   restart: string;
@@ -155,10 +166,21 @@ const fr: Strings = {
   stayGoodBody: "Ton secteur offre déjà d'excellentes conditions. Aucun déplacement ne se justifie.",
   stayLimitedBody: "Les conditions sont limitées cette nuit, et aucun déplacement analysé ne les améliore assez pour valoir le trajet.",
   moreOptions: "Autres options",
+  moreOptionsHint: "Facultatif. La recommandation ci-dessus suffit.",
+  gainTitle: "Ce que tu gagnes",
+  hereLabel: "Ici",
+  thereLabel: "Là-bas",
+  scoreOutOf: (score) => `${score} sur 100`,
+  comparisonSpoken: (here, there, place, ratio) =>
+    `Ici : ${here}. À ${place} : ${there}.` +
+    (ratio ? ` Fond de ciel ${ratio} fois plus sombre.` : ""),
+  distanceAside: (km) => `${km} km`,
+
   furtherAfield: "Pour aller plus loin",
-  driveTime: (minutes, km) => `${minutes} min · ${km} km`,
+  driveMinutes: (minutes) => `${minutes} min`,
   distanceOnly: (km) => `${km} km`,
   proofDarker: (ratio) => `Ciel ${ratio}× plus sombre qu'ici`,
+  darkerShort: (ratio) => `${ratio}× plus sombre`,
   qualityProof: (sky, score) => `${sky} · ${score}/100`,
   conditionsLine: (weather, moon) => `${weather} · ${moon}`,
   roleTitles: {
@@ -216,9 +238,6 @@ const fr: Strings = {
     open_area: "Espace ouvert",
     parking: "Parking",
   },
-  currentTitle: "Ta position actuelle",
-  currentLine: (score, sky, clouds) =>
-    `${score}/100 · ${sky.toLowerCase()} · ${clouds} % de nuages`,
   noRecommendation: "Aucune amélioration nette trouvée autour de toi ce soir.",
   analyzedFooter: (count) => `${count} points analysés`,
   restart: "Recommencer",
@@ -306,10 +325,21 @@ const en: Strings = {
   stayGoodBody: "Your area already offers excellent conditions. No trip is worth making.",
   stayLimitedBody: "Conditions are limited tonight, and no analyzed trip improves them enough to be worth it.",
   moreOptions: "Other options",
+  moreOptionsHint: "Optional. The recommendation above is enough.",
+  gainTitle: "What you gain",
+  hereLabel: "Here",
+  thereLabel: "There",
+  scoreOutOf: (score) => `${score} out of 100`,
+  comparisonSpoken: (here, there, place, ratio) =>
+    `Here: ${here}. At ${place}: ${there}.` +
+    (ratio ? ` Sky background ${ratio} times darker.` : ""),
+  distanceAside: (km) => `${km} km`,
+
   furtherAfield: "If you want to go further",
-  driveTime: (minutes, km) => `${minutes} min · ${km} km`,
+  driveMinutes: (minutes) => `${minutes} min`,
   distanceOnly: (km) => `${km} km`,
   proofDarker: (ratio) => `Sky ${ratio}× darker than here`,
+  darkerShort: (ratio) => `${ratio}× darker`,
   qualityProof: (sky, score) => `${sky} · ${score}/100`,
   conditionsLine: (weather, moon) => `${weather} · ${moon}`,
   roleTitles: {
@@ -366,9 +396,6 @@ const en: Strings = {
     open_area: "Open area",
     parking: "Parking area",
   },
-  currentTitle: "Your current position",
-  currentLine: (score, sky, clouds) =>
-    `${score}/100 · ${sky.toLowerCase()} · ${clouds}% clouds`,
   noRecommendation: "No clear improvement found around you tonight.",
   analyzedFooter: (count) => `${count} locations analyzed`,
   restart: "Start over",

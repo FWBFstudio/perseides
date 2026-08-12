@@ -6,7 +6,7 @@ import type {
   SpotResult,
 } from "@/types";
 import { findDestinations, OPEN_SETTING_KINDS } from "@/lib/providers/places";
-import { getDrivingMinutes } from "@/lib/providers/routing";
+import { getRouteAccess, isReachable } from "@/lib/providers/routing";
 import { skyRank } from "@/lib/sky-quality";
 
 /**
@@ -257,7 +257,11 @@ export async function buildRecommendations(
     }))
   );
 
-  const drivingMinutes = await getDrivingMinutes(user, destinations);
+  // Le lieu résolu n'est pas le centre de la zone : un POI peut se trouver à
+  // plusieurs kilomètres. Il repasse donc le garde-fou d'accessibilité, sinon
+  // on aurait validé une zone pour proposer un point jamais vérifié.
+  const { access } = await getRouteAccess(user, destinations);
+  const drivingMinutes = access.map((a) => a.minutes);
 
   const built = picks.map(({ role, assessed }, i) => {
     const destination = destinations[i];
@@ -307,7 +311,9 @@ export async function buildRecommendations(
     return r.light.mpsas >= minMpsas;
   };
   let settingKept = false;
-  return built.filter((r) => {
+  return built.filter((r, i) => {
+    // Aucun « Y aller » vers un point que la route n'atteint pas.
+    if (!isReachable(access[i])) return false;
     if (r.role !== "local_setting") return true;
     if (settingKept || !isValidSetting(r)) return false;
     settingKept = true;

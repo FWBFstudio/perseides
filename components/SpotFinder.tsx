@@ -88,6 +88,9 @@ function formatRatio(ratio: number): string {
  */
 const LOCAL_TRIP_MAX_MIN = 25;
 
+/** Au-delà, ce n'est plus une alternative mais un catalogue. */
+const MAX_ALTERNATIVES = 3;
+
 function decisionKicker(
   reco: Recommendation,
   t: Strings
@@ -368,17 +371,94 @@ function MoonLine({
   );
 }
 
-function BestCard({
+/**
+ * Ce que le déplacement change, pour la seule décision retenue.
+ *
+ * Deux scores côte à côte ont été le défaut du Sprint 5 : ils faisaient
+ * rivaliser deux destinations. Ici ce sont deux états du même utilisateur,
+ * avant et après. La lecture doit donc être une progression, pas une liste :
+ * une direction, et « ici » délibérément en retrait par rapport à « là-bas ».
+ * Le détail chiffré est visuel ; la phrase équivalente est lue à voix haute.
+ */
+function ComparisonStrip({
+  current,
   reco,
   t,
 }: {
+  current: RecommendResponse["current"];
   reco: Recommendation;
-  moon: MoonInfo;
+  t: Strings;
+}) {
+  const hereSky =
+    current.skyRank >= 0 ? t.skyLabels[current.skyRank] : t.skyUnknown;
+  const thereSky = reco.skyRank >= 0 ? t.skyLabels[reco.skyRank] : t.skyUnknown;
+  const ratio =
+    reco.improvementRatio !== null ? formatRatio(reco.improvementRatio) : null;
+
+  return (
+    <div className="mt-5 border-t border-white/8 pt-4">
+      <p className="text-[0.58rem] tracking-[0.18em] text-muted/70 uppercase">
+        {t.gainTitle}
+      </p>
+
+      <p className="sr-only">
+        {t.comparisonSpoken(
+          `${t.scoreOutOf(current.quality)}, ${hereSky}`,
+          `${t.scoreOutOf(reco.quality)}, ${thereSky}`,
+          destinationName(reco.destination, t),
+          ratio
+        )}
+      </p>
+
+      <div
+        aria-hidden
+        className="mt-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2"
+      >
+        <div className="min-w-0">
+          <p className="text-[0.6rem] tracking-[0.14em] text-muted/70 uppercase">
+            {t.hereLabel}
+          </p>
+          <p className="mt-0.5 text-[1.4rem] leading-none font-light text-muted tabular-nums">
+            {current.quality}
+          </p>
+          <p className="mt-1 text-[0.7rem] leading-snug text-muted/70">
+            {hereSky}
+          </p>
+        </div>
+
+        <span className="px-0.5 text-[0.95rem] text-muted/50">→</span>
+
+        <div className="min-w-0">
+          <p className="text-[0.6rem] tracking-[0.14em] text-accent/80 uppercase">
+            {t.thereLabel}
+          </p>
+          <p className="mt-0.5 text-[1.4rem] leading-none font-light text-moon tabular-nums">
+            {reco.quality}
+          </p>
+          <p className="mt-1 text-[0.7rem] leading-snug text-accent/90">
+            {thereSky}
+          </p>
+        </div>
+      </div>
+
+      {ratio && (
+        <p className="mt-3 text-[0.9rem] text-accent">{t.darkerShort(ratio)}</p>
+      )}
+    </div>
+  );
+}
+
+function BestCard({
+  reco,
+  current,
+  t,
+}: {
+  reco: Recommendation;
+  current: RecommendResponse["current"];
   t: Strings;
 }) {
   const { destination } = reco;
   const name = destinationName(destination, t);
-  const skyLabel = reco.skyRank >= 0 ? t.skyLabels[reco.skyRank] : t.skyUnknown;
   const minutes = reco.drivingMinutes;
 
   return (
@@ -396,22 +476,22 @@ function BestCard({
         <p className="mt-0.5 text-sm text-muted">{t.nearTown(destination.town)}</p>
       )}
 
-      {/* 3. Le trajet : la donnée qui décide vraiment, pas un module parmi trois. */}
-      <p className="mt-4 text-[1.35rem] leading-none font-light text-moon tabular-nums">
-        {minutes !== null
-          ? t.driveTime(minutes, reco.distanceKm)
-          : t.distanceOnly(reco.distanceKm)}
+      {/* 3. Le coût du déplacement : le temps décide, la distance renseigne. */}
+      <p className="mt-4 flex items-baseline gap-2">
+        <span className="text-[1.35rem] leading-none font-light text-moon tabular-nums">
+          {minutes !== null
+            ? t.driveMinutes(minutes)
+            : t.distanceAside(reco.distanceKm)}
+        </span>
+        {minutes !== null && (
+          <span className="text-[0.85rem] text-muted tabular-nums">
+            {t.distanceAside(reco.distanceKm)}
+          </span>
+        )}
       </p>
 
-      {/* 4. La preuve : pourquoi ce lieu, en une phrase. */}
-      {reco.improvementRatio !== null && (
-        <p className="mt-3 text-[0.95rem] leading-snug text-accent/90">
-          {t.proofDarker(formatRatio(reco.improvementRatio))}
-        </p>
-      )}
-      <p className="mt-1.5 text-[0.85rem] text-muted">
-        {t.qualityProof(skyLabel, reco.quality)}
-      </p>
+      {/* 4. Ce que ça change par rapport à ici. */}
+      <ComparisonStrip current={current} reco={reco} t={t} />
 
       {destination.confidence === "area" && (
         <p className="mt-4 text-xs leading-relaxed text-muted/70">{t.areaHint}</p>
@@ -532,8 +612,6 @@ function Results({
   const stay = data.decision === "stay";
   const best = stay ? undefined : recos[0];
   const others = stay ? recos : recos.slice(1);
-  const currentSky =
-    data.current.skyRank >= 0 ? t.skyLabels[data.current.skyRank] : t.skyUnknown;
 
   return (
     <div
@@ -553,7 +631,7 @@ function Results({
         </div>
       ) : best ? (
         <div className="text-reveal w-full [animation-delay:0.05s]">
-          <BestCard reco={best} moon={data.moon} t={t} />
+          <BestCard reco={best} current={data.current} t={t} />
         </div>
       ) : (
         <p className="text-reveal text-sm text-muted">{t.noRecommendation}</p>
@@ -571,14 +649,19 @@ function Results({
         </div>
       </div>
 
-      {/* Le reste est de l'exploration, pas une mise en concurrence. */}
+      {/* Rupture de niveau : la décision est prise, ce qui suit est facultatif.
+          L'écart vertical et la règle disent « autre chose » avant même la
+          lecture du titre ; chaque option porte ensuite sa raison d'être. */}
       {others.length > 0 && (
-        <section className="text-reveal w-full px-1 [animation-delay:0.3s]">
-          <p className="text-[0.58rem] tracking-[0.18em] text-muted/70 uppercase">
+        <section className="text-reveal mt-6 w-full border-y border-white/12 px-1 pt-7 pb-6 text-left [animation-delay:0.3s]">
+          <h2 className="text-[0.62rem] tracking-[0.2em] text-foreground/70 uppercase">
             {t.moreOptions}
+          </h2>
+          <p className="mt-1.5 text-[0.75rem] leading-relaxed text-muted/60">
+            {t.moreOptionsHint}
           </p>
-          <div className="mt-1">
-            {others.map((reco) => (
+          <div className="mt-4">
+            {others.slice(0, MAX_ALTERNATIVES).map((reco) => (
               <AltCard
                 key={reco.role}
                 reco={reco}
@@ -594,21 +677,6 @@ function Results({
             ))}
           </div>
         </section>
-      )}
-
-      {!stay && (
-        <div className="text-reveal w-full px-2 text-left [animation-delay:0.42s]">
-          <p className="text-[0.58rem] tracking-[0.18em] text-muted/70 uppercase">
-            {t.currentTitle}
-          </p>
-          <p className="mt-1 text-sm text-muted">
-            {t.currentLine(
-              data.current.quality,
-              currentSky,
-              data.current.weather.meanCloudCover
-            )}
-          </p>
-        </div>
       )}
 
       <p className="mt-2 max-w-[22rem] text-center text-[0.6rem] leading-relaxed text-muted/50">
