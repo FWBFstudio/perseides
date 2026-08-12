@@ -36,6 +36,8 @@ export default function WishComposer({
   const t = STRINGS[lang];
   const [phase, setPhase] = useState<Phase>("write");
   const [text, setText] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [city, setCity] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -56,7 +58,11 @@ export default function WishComposer({
     fetch("/api/wishes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: wish }),
+      body: JSON.stringify({
+        text: wish,
+        firstName: firstName.trim() || undefined,
+        city: city.trim() || undefined,
+      }),
     })
       .then((r) => r.json())
       .then((d: { id?: string | null }) => {
@@ -118,10 +124,36 @@ export default function WishComposer({
           </div>
 
           <div
-            className={`mt-6 flex flex-col items-center gap-7 transition-opacity duration-700 ${phase === "sending" ? "pointer-events-none opacity-0" : "opacity-100"}`}
+            className={`mt-5 flex w-full max-w-[19rem] flex-col items-center gap-6 transition-opacity duration-700 ${phase === "sending" ? "pointer-events-none opacity-0" : "opacity-100"}`}
           >
-            <p className="text-[0.6rem] tracking-[0.16em] text-muted/60 uppercase">
-              {t.wishMeta(text.trim().length, MAX_LENGTH)}
+            <div className="flex w-full flex-col gap-3">
+              <div className="flex items-baseline gap-3 border-b border-white/8 pb-1.5">
+                <input
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value.slice(0, 30))}
+                  placeholder={t.wishNamePlaceholder}
+                  dir="auto"
+                  className="min-w-0 flex-1 border-none bg-transparent text-sm font-light text-foreground caret-accent outline-none placeholder:text-muted/40"
+                />
+                <span className="shrink-0 text-[0.55rem] tracking-[0.14em] text-muted/40 uppercase">
+                  {t.wishOptional}
+                </span>
+              </div>
+              <div className="flex items-baseline gap-3 border-b border-white/8 pb-1.5">
+                <input
+                  value={city}
+                  onChange={(e) => setCity(e.target.value.slice(0, 60))}
+                  placeholder={t.wishCityPlaceholder}
+                  dir="auto"
+                  className="min-w-0 flex-1 border-none bg-transparent text-sm font-light text-foreground caret-accent outline-none placeholder:text-muted/40"
+                />
+                <span className="shrink-0 text-[0.55rem] tracking-[0.14em] text-muted/40 uppercase">
+                  {t.wishOptional}
+                </span>
+              </div>
+            </div>
+            <p className="max-w-[17rem] text-[0.62rem] leading-relaxed tracking-[0.04em] text-muted/60">
+              {t.wishPrivacy} · {t.wishMeta(text.trim().length, MAX_LENGTH)}
             </p>
             <button
               onClick={send}

@@ -8,7 +8,12 @@
 export interface StoredWish {
   id: string;
   text: string;
+  first_name: string | null;
+  city: string | null;
   country_code: string | null;
+  /** Position visuelle quantifiée (~0.5°) issue de la ville publique volontaire. */
+  geo_lat: number | null;
+  geo_lon: number | null;
   created_at: string;
 }
 
@@ -26,7 +31,11 @@ function headers(): Record<string, string> {
 
 export async function insertWish(wish: {
   text: string;
+  first_name: string | null;
+  city: string | null;
   country_code: string | null;
+  geo_lat: number | null;
+  geo_lon: number | null;
   status: string;
 }): Promise<StoredWish | null> {
   const res = await fetch(`${URL}/rest/v1/wishes`, {
@@ -42,7 +51,7 @@ export async function insertWish(wish: {
 
 export async function listApprovedWishes(limit = 80): Promise<StoredWish[]> {
   const params = new URLSearchParams({
-    select: "id,text,country_code,created_at",
+    select: "id,text,first_name,city,country_code,geo_lat,geo_lon,created_at",
     status: "eq.approved",
     order: "created_at.desc",
     limit: String(limit),

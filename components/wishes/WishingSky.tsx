@@ -3,22 +3,33 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import WishGlobe from "@/components/wishes/WishGlobe";
+import SoundControl from "@/components/wishes/SoundControl";
 import { ownWishIds } from "@/components/wishes/WishComposer";
 import { STRINGS, type Lang } from "@/lib/i18n";
 
 /**
- * Le ciel des vœux — orchestration contemplative :
- *   obscurité → orientation lente du globe → émergence du vœu → présence
- *   → dissolution → respiration → vœu suivant.
- * Les vœux d'une même région n'imposent pas de réorientation (< 25° d'écart
- * angulaire : le globe reste où il est). Les vœux de la session de
- * l'utilisateur sont exclus du flux (LET IT GO).
+ * Le ciel des vœux — chorégraphie contemplative :
+ *   dérive → la destination approche → le spot cyan émerge et pulse →
+ *   le vœu apparaît (typographie flottante, sans boîte ni ligne) →
+ *   présence → dissolution du texte → extinction du spot → silence → dérive.
+ *
+ * Composition retenue : le texte vit dans une zone stable AU-DESSUS du globe
+ * (le spot, centré sur la face visible, respire juste en dessous). Lien
+ * message → spot : aucun trait — la pulsation, la position et le timing
+ * suffisent ; une ligne tirerait vers le dashboard géopolitique.
+ *
+ * Les vœux d'une même région n'imposent pas de réorientation (< 25° d'écart).
+ * Les vœux de la session de l'utilisateur sont exclus du flux (LET IT GO).
  */
 
 interface SkyWish {
   id: string;
   text: string;
+  firstName: string | null;
+  city: string | null;
   countryCode: string | null;
+  lat: number | null;
+  lon: number | null;
 }
 
 type ShowPhase = "hidden" | "emerging" | "present" | "dissolving";
@@ -45,6 +56,7 @@ export default function WishingSky({ lang }: { lang: Lang }) {
   const [current, setCurrent] = useState<SkyWish | null>(null);
   const [phase, setPhase] = useState<ShowPhase>("hidden");
   const [target, setTarget] = useState<{ lat: number; lon: number } | null>(null);
+  const [spot, setSpot] = useState<{ lat: number; lon: number } | null>(null);
   const [reducedMotion] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -81,10 +93,14 @@ export default function WishingSky({ lang }: { lang: Lang }) {
       const wish = wishes[index % wishes.length];
       index++;
 
+      // Position : ville quantifiée si fournie, sinon centroïde du pays.
       const centroid = wish.countryCode ? centroids[wish.countryCode] : undefined;
-      const destination = centroid
-        ? { lat: centroid[0], lon: centroid[1] }
-        : null;
+      const destination =
+        wish.lat !== null && wish.lon !== null
+          ? { lat: wish.lat, lon: wish.lon }
+          : centroid
+            ? { lat: centroid[0], lon: centroid[1] }
+            : null;
 
       // Regroupement spatial : pas de réorientation pour un vœu voisin.
       const isNearby =
@@ -102,6 +118,13 @@ export default function WishingSky({ lang }: { lang: Lang }) {
       setCurrent(wish);
       setPhase("hidden");
 
+      // Le spot émerge pendant que la destination finit d'approcher,
+      // le texte n'apparaît qu'après le premier souffle du spot.
+      if (destination) {
+        later(() => setSpot(destination), Math.max(400, orientDelay * 0.65));
+      }
+      const textDelay = orientDelay + (destination ? 900 : 0);
+
       later(() => {
         setPhase("emerging");
         later(() => setPhase("present"), 1500);
@@ -109,9 +132,10 @@ export default function WishingSky({ lang }: { lang: Lang }) {
         later(() => setPhase("dissolving"), 1500 + presence);
         later(() => {
           setPhase("hidden");
-          later(play, 1600 + Math.random() * 1600);
+          later(() => setSpot(null), 500);
+          later(() => play(), 2100 + Math.random() * 1600);
         }, 1500 + presence + 1700);
-      }, orientDelay);
+      }, textDelay);
     };
 
     later(play, 1800);
@@ -139,6 +163,10 @@ export default function WishingSky({ lang }: { lang: Lang }) {
           ? "wish-dissolve-slow"
           : "opacity-0";
 
+  const place = current
+    ? [current.city, countryName(current.countryCode)].filter(Boolean).join(" · ")
+    : null;
+
   return (
     <main className="relative flex min-h-dvh flex-col overflow-hidden">
       <Link
@@ -148,21 +176,23 @@ export default function WishingSky({ lang }: { lang: Lang }) {
         ← Perseides
       </Link>
 
-      <div className="h-[52dvh] w-full pt-[max(3rem,env(safe-area-inset-top))]">
-        <WishGlobe target={target} reducedMotion={reducedMotion} />
-      </div>
-
-      <div className="flex flex-1 flex-col items-center justify-start px-8 pb-[max(2.5rem,env(safe-area-inset-bottom))] text-center">
+      {/* Zone de composition stable : le vœu flotte au-dessus du globe. */}
+      <div className="flex min-h-[38dvh] flex-col items-center justify-end px-8 pt-[max(4rem,env(safe-area-inset-top)+2.5rem)] pb-6 text-center">
         {wishes === null || wishes.length === 0 ? (
-          <p className="status-message mt-8 text-sm tracking-[0.08em] text-muted/70">
+          <p className="status-message text-sm tracking-[0.08em] text-muted/70">
             {t.skyListening}
           </p>
         ) : (
           current && (
             <div className={phaseClass}>
-              {countryName(current.countryCode) && (
-                <p className="text-[0.62rem] tracking-[0.22em] text-accent/70 uppercase">
-                  {countryName(current.countryCode)}
+              {current.firstName && (
+                <p className="text-[0.68rem] tracking-[0.24em] text-accent/80 uppercase">
+                  {current.firstName}
+                </p>
+              )}
+              {place && (
+                <p className="mt-1.5 text-[0.6rem] tracking-[0.2em] text-muted/70 uppercase">
+                  {place}
                 </p>
               )}
               <p
@@ -174,6 +204,14 @@ export default function WishingSky({ lang }: { lang: Lang }) {
             </div>
           )
         )}
+      </div>
+
+      <div className="min-h-0 w-full flex-1">
+        <WishGlobe target={target} spot={spot} reducedMotion={reducedMotion} />
+      </div>
+
+      <div className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-6 z-20">
+        <SoundControl lang={lang} />
       </div>
     </main>
   );
