@@ -183,7 +183,9 @@ export default function WishGlobe({
         const z2 = py[i] * sinPitch + z1 * cosPitch;
 
         if (z2 < -0.15) continue; // face cachée : rien (profondeur par absence)
-        const sx = cx + x1 * radius;
+        // -x1 : la construction des vecteurs place l'est sur les x négatifs.
+        // Sans ce signe, le globe est rendu en miroir (est et ouest inversés).
+        const sx = cx - x1 * radius;
         const sy = cy - y2 * radius;
         const depth = Math.max(0, Math.min(1, (z2 + 0.15) / 1.15));
         const alpha =
@@ -210,7 +212,7 @@ export default function WishGlobe({
         const y2 = vy * cosPitch - z1 * sinPitch;
         const z2 = vy * sinPitch + z1 * cosPitch;
         if (z2 > 0.05) {
-          const sx = cx + x1 * radius;
+          const sx = cx - x1 * radius; // même convention que les continents
           const sy = cy - y2 * radius;
           const breathe = reducedMotion
             ? 0.5
