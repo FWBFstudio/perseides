@@ -37,6 +37,40 @@ type ShowPhase = "hidden" | "emerging" | "present" | "dissolving";
 
 const NEARBY_ANGLE_DEG = 25;
 
+/**
+ * Vérification géographique : ?wishDebug=casablanca force un vœu unique à une
+ * position connue, pour contrôler que le spot tombe bien sur le bon continent.
+ * Repères de test uniquement, jamais stockés.
+ */
+const DEBUG_PLACES: Record<string, { city: string; cc: string; lat: number; lon: number }> = {
+  casablanca: { city: "Casablanca", cc: "MA", lat: 33.57, lon: -7.59 },
+  paris: { city: "Paris", cc: "FR", lat: 48.86, lon: 2.35 },
+  newyork: { city: "New York", cc: "US", lat: 40.71, lon: -74.01 },
+  tokyo: { city: "Tokyo", cc: "JP", lat: 35.68, lon: 139.69 },
+  sydney: { city: "Sydney", cc: "AU", lat: -33.87, lon: 151.21 },
+  jakarta: { city: "Jakarta", cc: "ID", lat: -6.21, lon: 106.85 },
+};
+
+function debugWishes(): SkyWish[] | null {
+  if (typeof window === "undefined") return null;
+  const key = new URLSearchParams(window.location.search).get("wishDebug");
+  if (!key) return null;
+  const places = key === "all" ? Object.keys(DEBUG_PLACES) : [key.toLowerCase()];
+  const list = places
+    .map((name) => DEBUG_PLACES[name])
+    .filter(Boolean)
+    .map((place, i) => ({
+      id: `debug-${i}`,
+      text: `${place.city} test marker`,
+      firstName: "Debug",
+      city: place.city,
+      countryCode: place.cc,
+      lat: place.lat,
+      lon: place.lon,
+    }));
+  return list.length > 0 ? list : null;
+}
+
 function angularDistance(
   a: { lat: number; lon: number },
   b: { lat: number; lon: number }
@@ -66,6 +100,17 @@ export default function WishingSky({ lang }: { lang: Lang }) {
   );
 
   useEffect(() => {
+    const forced = debugWishes();
+    if (forced) {
+      fetch("/globe/country-centroids.json")
+        .then((r) => r.json())
+        .then((cents) => {
+          setCentroids(cents as Record<string, [number, number]>);
+          setWishes(forced);
+        })
+        .catch(() => setWishes(forced));
+      return;
+    }
     const exclude = ownWishIds().join(",");
     Promise.all([
       fetch(`/api/wishes${exclude ? `?exclude=${exclude}` : ""}`)
@@ -115,6 +160,12 @@ export default function WishingSky({ lang }: { lang: Lang }) {
       if (destination) {
         setTarget(destination);
         lastTarget = destination;
+      } else {
+        // Origine inconnue : le globe reprend sa dérive libre. Le laisser sur
+        // la position précédente associerait visuellement ce vœu à une région
+        // qui n'est pas la sienne.
+        setTarget(null);
+        lastTarget = null;
       }
 
       setCurrent(wish);
@@ -171,7 +222,13 @@ export default function WishingSky({ lang }: { lang: Lang }) {
     : null;
 
   return (
-    <main className="relative flex min-h-dvh flex-col overflow-hidden">
+    <main
+      className="relative flex min-h-dvh flex-col overflow-hidden"
+      data-spot={spot ? `${spot.lat},${spot.lon}` : "none"}
+      data-target={target ? `${target.lat},${target.lon}` : "none"}
+      data-wish={current ? `${current.city ?? ""}/${current.countryCode ?? ""}` : "none"}
+      data-phase={phase}
+    >
       <Link
         href="/"
         className="absolute top-[max(1.25rem,env(safe-area-inset-top))] left-6 z-20 text-[0.8rem] tracking-[0.08em] text-muted transition-colors hover:text-foreground"

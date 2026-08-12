@@ -34,7 +34,14 @@ interface WishGlobeProps {
 
 const DOT_COLOR = { r: 162, g: 212, b: 226 };
 const BASE_SPIN = 0.0032; // rad/s — dérive propre, très lente
-const EASE = 0.045; // approche de la cible par frame (à 60 fps)
+/**
+ * Convergence vers la cible exprimée par SECONDE, pas par frame : quand
+ * l'onglet passe en arrière-plan, requestAnimationFrame est suspendu alors
+ * que les timers de la chorégraphie continuent. Un easing par frame laissait
+ * alors le globe orienté sur le vœu précédent pendant que la card affichait
+ * déjà le suivant. L'easing temporel rattrape le retard.
+ */
+const EASE_RATE = 2.7; // ≈ 4,5 %/frame à 60 fps
 
 export default function WishGlobe({
   target,
@@ -93,6 +100,18 @@ export default function WishGlobe({
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
 
+    // Au retour d'arrière-plan, la chorégraphie a continué sans le rendu :
+    // on aligne le globe sur sa cible sans animation de rattrapage.
+    function snapToTarget() {
+      if (document.hidden) return;
+      const t = targetRef.current;
+      if (!t) return;
+      yaw = (t.lon * Math.PI) / 180 - Math.PI / 2;
+      pitch = (t.lat * Math.PI) / 180;
+      lastTime = performance.now();
+    }
+    document.addEventListener("visibilitychange", snapToTarget);
+
     fetch("/globe/land-dots.json")
       .then((r) => r.json())
       .then((flat: number[]) => {
@@ -123,7 +142,8 @@ export default function WishGlobe({
 
       emergence = Math.min(1, emergence + dt / 2.2);
       const spin = reducedMotion ? BASE_SPIN * 0.15 : BASE_SPIN;
-      const ease = reducedMotion ? EASE * 0.6 : EASE;
+      const rate = reducedMotion ? EASE_RATE * 0.6 : EASE_RATE;
+      const ease = 1 - Math.exp(-rate * dt);
 
       const t = targetRef.current;
       if (t) {
@@ -268,6 +288,7 @@ export default function WishGlobe({
       disposed = true;
       cancelAnimationFrame(raf);
       observer.disconnect();
+      document.removeEventListener("visibilitychange", snapToTarget);
     };
   }, [reducedMotion]);
 
