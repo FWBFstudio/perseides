@@ -78,6 +78,26 @@ function formatRatio(ratio: number): string {
   return String(ratio).replace(".", ",");
 }
 
+
+/**
+ * Rôle décisionnel affiché, dérivé des sorties existantes du moteur.
+ * Aucun recalcul : `decision`, `role`, `worthiness` et `drivingMinutes`
+ * viennent tels quels de l'API. Un trajet court qui vaut le coup se lit
+ * « meilleur choix » ; un trajet long réellement justifié se lit « ça vaut
+ * le trajet ». Le ciel le plus sombre n'est jamais une recommandation.
+ */
+const LOCAL_TRIP_MAX_MIN = 25;
+
+function decisionKicker(
+  reco: Recommendation,
+  t: Strings
+): string {
+  const minutes = reco.drivingMinutes ?? Math.round(reco.distanceKm * 1.1 + 5);
+  return minutes <= LOCAL_TRIP_MAX_MIN
+    ? t.decisionBestChoice
+    : t.decisionWorthTrip;
+}
+
 /** Messages d'analyse qui se succèdent calmement (2,4 s), sans boucler. */
 function StatusSequence({ messages }: { messages: string[] }) {
   const [index, setIndex] = useState(0);
@@ -307,53 +327,26 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
   );
 }
 
-function Module({
-  label,
-  value,
-  detail,
-  accent,
-}: {
-  label: string;
-  value: string;
-  detail?: string;
-  accent?: boolean;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1 text-left">
-      <p className="text-[0.58rem] tracking-[0.16em] text-muted/80 uppercase">
-        {label}
-      </p>
-      <p
-        className={`text-[0.95rem] leading-tight ${accent ? "text-accent" : "text-foreground"}`}
-      >
-        {value}
-      </p>
-      {detail && (
-        <p className="text-[0.65rem] leading-tight text-muted/70">{detail}</p>
-      )}
-    </div>
-  );
-}
-
 /**
- * Ligne Lune + créneau : discrète quand la Lune est sans conséquence,
- * visible quand elle contraint la nuit (fenêtre réduite, coucher à attendre).
+ * Ligne Lune : discrète quand la Lune est sans conséquence, visible quand elle
+ * contraint la nuit. Le créneau n'apparaît ici qu'à défaut de section « ce
+ * soir », pour ne jamais afficher deux fois la même heure.
  */
-function MoonAndWindow({
+function MoonLine({
   moon,
   window,
   t,
 }: {
   moon: MoonInfo;
-  window: { start: string; end: string; wholeNight: boolean };
+  window?: { start: string; end: string; wholeNight: boolean };
   t: Strings;
 }) {
-  const showWindow = !window.wholeNight;
+  const showWindow = window ? !window.wholeNight : false;
   const showMoon = moon.level !== "none" || moon.optimal;
   if (!showWindow && !showMoon) return null;
   return (
-    <div className="mt-4 flex flex-col gap-1.5">
-      {showWindow && (
+    <div className="flex flex-col gap-1.5">
+      {showWindow && window && (
         <p className="text-[0.8rem] tracking-[0.04em] text-accent">
           {t.bestWindowLine(window.start, window.end)}
         </p>
@@ -377,7 +370,6 @@ function MoonAndWindow({
 
 function BestCard({
   reco,
-  moon,
   t,
 }: {
   reco: Recommendation;
@@ -387,81 +379,50 @@ function BestCard({
   const { destination } = reco;
   const name = destinationName(destination, t);
   const skyLabel = reco.skyRank >= 0 ? t.skyLabels[reco.skyRank] : t.skyUnknown;
+  const minutes = reco.drivingMinutes;
 
   return (
-    <article className="w-full rounded-3xl border border-white/12 bg-surface/60 px-6 py-6 text-left">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[0.62rem] tracking-[0.2em] text-accent/90 uppercase">
-          {t.roleTitles.balanced}
-        </p>
-        <p className="shrink-0 text-[0.58rem] tracking-[0.14em] text-muted uppercase">
-          {t.worthBadges[reco.worthiness]}
-        </p>
-      </div>
+    <article className="w-full rounded-3xl border border-white/12 bg-surface/60 px-6 py-7 text-left">
+      {/* 1. La décision. C'est la réponse à « qu'est-ce que je fais ce soir ». */}
+      <p className="text-[0.7rem] tracking-[0.2em] text-accent uppercase">
+        {decisionKicker(reco, t)}
+      </p>
 
-      <h3 className="mt-2 text-[1.7rem] leading-tight font-light text-foreground">
+      {/* 2. Le lieu. */}
+      <h2 className="mt-3 text-[1.7rem] leading-tight font-light text-foreground">
         {name}
-      </h3>
+      </h2>
       {destination.confidence === "poi" && destination.town && (
         <p className="mt-0.5 text-sm text-muted">{t.nearTown(destination.town)}</p>
       )}
 
-      <div className="mt-5 flex items-end justify-between gap-4">
-        <div>
-          <span className="text-[3.25rem] leading-none font-extralight tracking-tight text-moon tabular-nums">
-            {reco.quality}
-          </span>
-          <span className="ml-1 text-sm text-muted">/100</span>
-          <p className="mt-1.5 text-[0.62rem] tracking-[0.16em] text-muted uppercase">
-            {t.conditions(reco.quality)}
-          </p>
-        </div>
-        {reco.improvementRatio !== null && (
-          <div className="pb-1 text-right">
-            <p className="text-[0.95rem] leading-tight text-accent">
-              {t.darker(formatRatio(reco.improvementRatio))}
-            </p>
-            <p className="text-[0.65rem] text-muted">{t.darkerSub}</p>
-          </div>
-        )}
-      </div>
+      {/* 3. Le trajet : la donnée qui décide vraiment, pas un module parmi trois. */}
+      <p className="mt-4 text-[1.35rem] leading-none font-light text-moon tabular-nums">
+        {minutes !== null
+          ? t.driveTime(minutes, reco.distanceKm)
+          : t.distanceOnly(reco.distanceKm)}
+      </p>
 
-      <div className="mt-6 grid grid-cols-3 gap-3 border-t border-white/8 pt-5">
-        <Module
-          label={t.labelSky}
-          value={skyLabel}
-          detail={
-            reco.light.mpsas > 0
-              ? `${String(reco.light.mpsas).replace(".", ",")} mag/arcsec²`
-              : undefined
-          }
-        />
-        <Module
-          label={t.labelWeather}
-          value={t.cloudLabel(reco.weather.meanCloudCover)}
-          detail={t.cloudDetail(reco.weather.meanCloudCover)}
-        />
-        <Module
-          label={t.labelTrip}
-          value={t.tripValue(reco.distanceKm, reco.drivingMinutes)}
-          detail={`${reco.distanceKm} km`}
-        />
-      </div>
-
-      <MoonAndWindow moon={moon} window={reco.window} t={t} />
+      {/* 4. La preuve : pourquoi ce lieu, en une phrase. */}
+      {reco.improvementRatio !== null && (
+        <p className="mt-3 text-[0.95rem] leading-snug text-accent/90">
+          {t.proofDarker(formatRatio(reco.improvementRatio))}
+        </p>
+      )}
+      <p className="mt-1.5 text-[0.85rem] text-muted">
+        {t.qualityProof(skyLabel, reco.quality)}
+      </p>
 
       {destination.confidence === "area" && (
         <p className="mt-4 text-xs leading-relaxed text-muted/70">{t.areaHint}</p>
       )}
 
-      <div className="mt-4 flex justify-end border-t border-white/8 pt-3">
-        <a
-          href={navigationUrl(destination, name)}
-          className="pressable -mr-2 rounded-full px-4 py-2.5 text-base tracking-[0.04em] text-accent hover:text-accent/80"
-        >
-          {t.goThere} →
-        </a>
-      </div>
+      <a
+        href={navigationUrl(destination, name)}
+        className="pressable mt-6 block w-full rounded-full bg-accent py-3.5 text-center text-base font-medium tracking-[0.04em] text-[#0a1420]"
+      >
+        {t.goThere}
+      </a>
     </article>
   );
 }
@@ -478,98 +439,74 @@ function AltCard({
   const { destination } = reco;
   const name = destinationName(destination, t);
   const skyLabel = reco.skyRank >= 0 ? t.skyLabels[reco.skyRank] : t.skyUnknown;
+  const minutes = reco.drivingMinutes;
+  // Le ciel le plus sombre est une exploration, jamais une recommandation.
+  const label =
+    reco.role === "best_sky" ? t.furtherAfield : t.roleTitles[reco.role];
 
   return (
-    <article className="w-full rounded-2xl border border-white/8 px-5 py-4 text-left">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[0.58rem] tracking-[0.18em] text-muted uppercase">
-          {t.roleTitles[reco.role]}
-        </p>
-        <p className="shrink-0 text-lg font-light text-foreground tabular-nums">
-          {reco.quality}
-          <span className="ml-0.5 text-[0.65rem] text-muted">/100</span>
-        </p>
-      </div>
-      <h4 className="mt-1 text-base leading-snug text-foreground">
-        {name}
-        {destination.confidence === "poi" && destination.town && (
-          <span className="text-muted"> · {t.nearTown(destination.town)}</span>
-        )}
-      </h4>
-      <p className="mt-1.5 text-[0.8rem] text-muted">
-        {skyLabel}
-        {reco.light.mpsas > 0 &&
-          ` · ${String(reco.light.mpsas).replace(".", ",")} mag/arcsec²`}{" "}
-        · {t.cloudLabel(reco.weather.meanCloudCover)} · {reco.distanceKm} km
-        {reco.drivingMinutes !== null && ` · ≈ ${reco.drivingMinutes} min`}
+    <article className="w-full border-t border-white/8 px-1 py-4 text-left">
+      <p className="text-[0.58rem] tracking-[0.18em] text-muted/80 uppercase">
+        {label}
       </p>
-      {reco.improvementRatio !== null && (
-        <p className="mt-1.5 text-[0.8rem] text-accent/90">
-          {t.darker(String(reco.improvementRatio).replace(".", ","))}{" "}
-          <span className="text-muted">{t.darkerSub}</span>
-        </p>
-      )}
-      {note && (
-        <p className="mt-2 text-xs leading-relaxed text-muted/70">{note}</p>
-      )}
-      <div className="mt-2 flex justify-end">
-        <a
-          href={navigationUrl(destination, name)}
-          className="pressable -mr-2 rounded-full px-4 py-2.5 text-sm tracking-[0.04em] text-accent/90 hover:text-accent"
-        >
-          {t.goThere} →
-        </a>
+      <div className="mt-1.5 flex items-baseline justify-between gap-3">
+        <h3 className="min-w-0 text-[1.05rem] leading-snug font-light text-foreground">
+          {name}
+          {destination.confidence === "poi" && destination.town && (
+            <span className="text-muted"> · {t.nearTown(destination.town)}</span>
+          )}
+        </h3>
+        <span className="shrink-0 text-[0.95rem] text-moon tabular-nums">
+          {minutes !== null ? `${minutes} min` : `${reco.distanceKm} km`}
+        </span>
       </div>
+      {/* Pas de score en vedette ici : il inviterait à arbitrer deux nombres
+          alors que la décision est déjà prise plus haut. */}
+      <p className="mt-1 text-[0.8rem] text-muted">
+        {reco.improvementRatio !== null
+          ? t.proofDarker(formatRatio(reco.improvementRatio))
+          : skyLabel}
+      </p>
+      {note && (
+        <p className="mt-1.5 text-xs leading-relaxed text-muted/70">{note}</p>
+      )}
+      <a
+        href={navigationUrl(destination, name)}
+        className="pressable mt-2 inline-block rounded-full py-1.5 text-[0.8rem] tracking-[0.04em] text-accent/90 hover:text-accent"
+      >
+        {t.goThere} →
+      </a>
     </article>
   );
 }
 
 function StayCard({ data, t }: { data: RecommendResponse; t: Strings }) {
-  const { current, moon } = data;
+  const { current } = data;
+  const good = current.quality >= 65;
   const skyLabel =
     current.skyRank >= 0 ? t.skyLabels[current.skyRank] : t.skyUnknown;
 
   return (
-    <article className="w-full rounded-3xl border border-white/12 bg-surface/60 px-6 py-6 text-left">
-      <p className="text-[0.62rem] tracking-[0.2em] text-accent/90 uppercase">
-        {t.stayTitle}
+    <article className="w-full rounded-3xl border border-white/12 bg-surface/60 px-6 py-7 text-left">
+      {/* Rester est une recommandation à part entière : elle prend le titre. */}
+      <h2 className="text-[1.7rem] leading-tight font-light text-foreground">
+        {good ? t.decisionStayGood : t.decisionStayLimited}
+      </h2>
+      <p className="mt-3 text-[0.95rem] leading-relaxed text-muted">
+        {good ? t.stayGoodBody : t.stayLimitedBody}
       </p>
 
-      <div className="mt-4">
-        <span className="text-[3.25rem] leading-none font-extralight tracking-tight text-moon tabular-nums">
-          {current.quality}
-        </span>
-        <span className="ml-1 text-sm text-muted">/100</span>
-        <p className="mt-1.5 text-[0.62rem] tracking-[0.16em] text-muted uppercase">
-          {t.conditions(current.quality)}
-        </p>
-      </div>
-
-      <p className="mt-4 text-sm leading-relaxed text-muted">
-        {current.quality >= 65 ? t.stayBodyExcellent : t.stayBodyLimited}
+      {/* Le score justifie la décision, il ne la remplace pas. */}
+      <p className="mt-5 text-[0.95rem] text-accent/90">
+        {t.qualityProof(skyLabel, current.quality)}
       </p>
-      <p className="mt-3 text-xs leading-relaxed text-muted/70">
+      <p className="mt-1.5 text-[0.85rem] text-muted">
+        {t.cloudLabel(current.weather.meanCloudCover)}
+      </p>
+
+      <p className="mt-5 border-t border-white/8 pt-4 text-xs leading-relaxed text-muted/70">
         {t.stayGuidance}
       </p>
-
-      <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/8 pt-5">
-        <Module
-          label={t.labelSky}
-          value={skyLabel}
-          detail={
-            current.light.mpsas > 0
-              ? `${String(current.light.mpsas).replace(".", ",")} mag/arcsec²`
-              : undefined
-          }
-        />
-        <Module
-          label={t.labelWeather}
-          value={t.cloudLabel(current.weather.meanCloudCover)}
-          detail={t.cloudDetail(current.weather.meanCloudCover)}
-        />
-      </div>
-
-      <MoonAndWindow moon={moon} window={current.window} t={t} />
     </article>
   );
 }
@@ -599,13 +536,17 @@ function Results({
     data.current.skyRank >= 0 ? t.skyLabels[data.current.skyRank] : t.skyUnknown;
 
   return (
-    <div className="flex w-full max-w-md flex-col items-center gap-4 pb-10">
+    <div
+      data-results
+      className="flex w-full max-w-md flex-col items-center gap-5 pb-10"
+    >
       {placeLabel && (
         <p className="text-reveal w-full px-2 text-center text-[0.65rem] tracking-[0.06em] text-muted/80">
           {t.analyzingPlace(placeLabel)}
         </p>
       )}
 
+      {/* OÙ ? Une seule recommandation dominante, jamais deux. */}
       {stay ? (
         <div className="text-reveal w-full [animation-delay:0.05s]">
           <StayCard data={data} t={t} />
@@ -617,37 +558,46 @@ function Results({
       ) : (
         <p className="text-reveal text-sm text-muted">{t.noRecommendation}</p>
       )}
-      {others.map((reco, i) => (
-        <div
-          key={reco.role}
-          className="text-reveal w-full"
-          style={{ animationDelay: `${0.18 + i * 0.1}s` }}
-        >
-          <AltCard
-            reco={reco}
+
+      {/* QUAND, et COMMENT REGARDER. Le créneau ne vit qu'ici. */}
+      <div className="text-reveal w-full [animation-delay:0.18s]">
+        {data.shower && <ShowerGuidanceCard shower={data.shower} t={t} />}
+        <div className={data.shower ? "mt-3 px-2" : "px-2"}>
+          <MoonLine
+            moon={data.moon}
+            window={data.shower ? undefined : data.current.window}
             t={t}
-            note={
-              reco.role === "local_setting"
-                ? t.localSettingNote
-                : stay
-                  ? t.stayAltNote
-                  : undefined
-            }
           />
         </div>
-      ))}
+      </div>
 
-      {data.shower && (
-        <div
-          className="text-reveal w-full"
-          style={{ animationDelay: `${0.3 + others.length * 0.1}s` }}
-        >
-          <ShowerGuidanceCard shower={data.shower} t={t} />
-        </div>
+      {/* Le reste est de l'exploration, pas une mise en concurrence. */}
+      {others.length > 0 && (
+        <section className="text-reveal w-full px-1 [animation-delay:0.3s]">
+          <p className="text-[0.58rem] tracking-[0.18em] text-muted/70 uppercase">
+            {t.moreOptions}
+          </p>
+          <div className="mt-1">
+            {others.map((reco) => (
+              <AltCard
+                key={reco.role}
+                reco={reco}
+                t={t}
+                note={
+                  reco.role === "local_setting"
+                    ? t.localSettingNote
+                    : stay
+                      ? t.stayAltNote
+                      : undefined
+                }
+              />
+            ))}
+          </div>
+        </section>
       )}
 
       {!stay && (
-        <div className="text-reveal mt-1 w-full px-2 text-left [animation-delay:0.42s]">
+        <div className="text-reveal w-full px-2 text-left [animation-delay:0.42s]">
           <p className="text-[0.58rem] tracking-[0.18em] text-muted/70 uppercase">
             {t.currentTitle}
           </p>

@@ -13,17 +13,17 @@ export default async function Home() {
       <div className="starfield" aria-hidden />
       <div className="meteor" aria-hidden />
 
-      <h1 className="text-reveal text-[clamp(2.5rem,11vw,4rem)] font-light tracking-[0.08em] text-moon [animation-delay:0.15s] [text-shadow:0_0_40px_rgba(194,204,219,0.12)]">
+      <h1 className="site-title text-reveal text-[clamp(2.5rem,11vw,4rem)] font-light tracking-[0.08em] text-moon [animation-delay:0.15s] [text-shadow:0_0_40px_rgba(194,204,219,0.12)]">
         Perseides
       </h1>
-      <p className="text-reveal mt-4 max-w-[22rem] text-base leading-relaxed text-muted [animation-delay:0.45s] sm:max-w-md sm:text-lg">
+      <p data-invite className="text-reveal mt-4 max-w-[22rem] text-base leading-relaxed text-muted [animation-delay:0.45s] sm:max-w-md sm:text-lg">
         {t.tagline}
       </p>
-      <p className="text-reveal mt-3 text-[0.7rem] tracking-[0.18em] text-muted/60 uppercase [animation-delay:0.7s]">
+      <p data-invite className="text-reveal mt-3 text-[0.7rem] tracking-[0.18em] text-muted/60 uppercase [animation-delay:0.7s]">
         {t.peakTonight}
       </p>
 
-      <div className="text-reveal relative z-10 mt-12 flex w-full flex-1 flex-col items-center [animation-delay:0.95s]">
+      <div className="finder-slot text-reveal relative z-10 mt-12 flex w-full flex-1 flex-col items-center [animation-delay:0.95s]">
         <SpotFinder lang={lang} />
       </div>
 

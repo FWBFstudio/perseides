@@ -37,6 +37,19 @@ export interface Strings {
   cityNotFound: string;
   citySearchFailed: string;
   analysisFailed: string;
+  decisionStayGood: string;
+  decisionStayLimited: string;
+  decisionBestChoice: string;
+  decisionWorthTrip: string;
+  stayGoodBody: string;
+  stayLimitedBody: string;
+  moreOptions: string;
+  furtherAfield: string;
+  driveTime: (minutes: number, km: number) => string;
+  distanceOnly: (km: number) => string;
+  proofDarker: (ratio: string) => string;
+  qualityProof: (sky: string, score: number) => string;
+  conditionsLine: (weather: string, moon: string) => string;
   roleTitles: {
     balanced: string;
     local_escape: string;
@@ -46,9 +59,6 @@ export interface Strings {
   localSettingNote: string;
   stayGuidance: string;
   worthBadges: { strong: string; fair: string };
-  stayTitle: string;
-  stayBodyExcellent: string;
-  stayBodyLimited: string;
   stayAltNote: string;
   moonLabel: string;
   moonNew: string;
@@ -59,14 +69,10 @@ export interface Strings {
   moonRiseAt: (time: string) => string;
   bestWindowLine: (start: string, end: string) => string;
   goThere: string;
-  labelSky: string;
-  labelWeather: string;
   labelTrip: string;
   skyLabels: string[]; // index = rang 0 (pire) → 6 (meilleur)
   skyUnknown: string;
-  conditions: (score: number) => string;
   cloudLabel: (percent: number) => string;
-  cloudDetail: (percent: number) => string;
   tripValue: (km: number, minutes: number | null) => string;
   darker: (ratio: string) => string;
   darkerSub: string;
@@ -142,6 +148,19 @@ const fr: Strings = {
   cityNotFound: "Ville introuvable. Essaie une autre orthographe.",
   citySearchFailed: "Recherche de la ville impossible. Réessaie.",
   analysisFailed: "L'analyse du ciel a échoué. Réessaie dans un instant.",
+  decisionStayGood: "Reste ici ce soir",
+  decisionStayLimited: "Reste dans ton secteur",
+  decisionBestChoice: "Le meilleur choix ce soir",
+  decisionWorthTrip: "Ça vaut le trajet",
+  stayGoodBody: "Ton secteur offre déjà d'excellentes conditions. Aucun déplacement ne se justifie.",
+  stayLimitedBody: "Les conditions sont limitées cette nuit, et aucun déplacement analysé ne les améliore assez pour valoir le trajet.",
+  moreOptions: "Autres options",
+  furtherAfield: "Pour aller plus loin",
+  driveTime: (minutes, km) => `${minutes} min · ${km} km`,
+  distanceOnly: (km) => `${km} km`,
+  proofDarker: (ratio) => `Ciel ${ratio}× plus sombre qu'ici`,
+  qualityProof: (sky, score) => `${sky} · ${score}/100`,
+  conditionsLine: (weather, moon) => `${weather} · ${moon}`,
   roleTitles: {
     balanced: "Ton meilleur spot ce soir",
     local_escape: "Option proche",
@@ -153,11 +172,6 @@ const fr: Strings = {
   stayGuidance:
     "Pour observer près de chez toi : un espace ouvert, loin des lampadaires, une large vue sur le ciel, un accès sûr et autorisé. Évite les forêts denses, car les arbres masquent l'essentiel du ciel.",
   worthBadges: { strong: "Ça vaut le trajet", fair: "Gain net" },
-  stayTitle: "Ton secteur offre déjà de bonnes conditions",
-  stayBodyExcellent:
-    "Le ciel de ton secteur est déjà bon ce soir. Aucun déplacement analysé n'apporte assez de bénéfice pour être recommandé. Trouve simplement un endroit dégagé, loin des éclairages directs.",
-  stayBodyLimited:
-    "Aucun spot autour de toi n'améliore assez les conditions pour justifier le trajet ce soir.",
   stayAltNote:
     "Seulement si tu veux le ciel le plus sombre. Le déplacement n'est pas indispensable ce soir.",
   moonLabel: "Lune",
@@ -169,8 +183,6 @@ const fr: Strings = {
   moonRiseAt: (time) => `Lever ${time}`,
   bestWindowLine: (start, end) => `Meilleur créneau ${start}–${end}`,
   goThere: "Y aller",
-  labelSky: "Qualité du ciel",
-  labelWeather: "Météo",
   labelTrip: "Trajet",
   skyLabels: [
     "Très pollué",
@@ -182,20 +194,12 @@ const fr: Strings = {
     "Ciel exceptionnel",
   ],
   skyUnknown: "Qualité inconnue",
-  conditions: (score) => {
-    if (score >= 80) return "Excellentes conditions";
-    if (score >= 65) return "Très bonnes conditions";
-    if (score >= 50) return "Bonnes conditions";
-    if (score >= 35) return "Conditions moyennes";
-    return "Conditions difficiles";
-  },
   cloudLabel: (p) => {
     if (p <= 10) return "Dégagé";
     if (p <= 30) return "Peu nuageux";
     if (p <= 60) return "Assez nuageux";
     return "Très nuageux";
   },
-  cloudDetail: (p) => `${p} % de nuages`,
   tripValue: (km, minutes) =>
     minutes !== null ? `≈ ${minutes} min` : `${km} km`,
   darker: (ratio) => `≈ ${ratio}× plus sombre`,
@@ -295,6 +299,19 @@ const en: Strings = {
   cityNotFound: "City not found. Try another spelling.",
   citySearchFailed: "City lookup failed. Please try again.",
   analysisFailed: "Sky analysis failed. Please try again in a moment.",
+  decisionStayGood: "Stay right here tonight",
+  decisionStayLimited: "Stay in your area",
+  decisionBestChoice: "Your best call tonight",
+  decisionWorthTrip: "Worth the drive",
+  stayGoodBody: "Your area already offers excellent conditions. No trip is worth making.",
+  stayLimitedBody: "Conditions are limited tonight, and no analyzed trip improves them enough to be worth it.",
+  moreOptions: "Other options",
+  furtherAfield: "If you want to go further",
+  driveTime: (minutes, km) => `${minutes} min · ${km} km`,
+  distanceOnly: (km) => `${km} km`,
+  proofDarker: (ratio) => `Sky ${ratio}× darker than here`,
+  qualityProof: (sky, score) => `${sky} · ${score}/100`,
+  conditionsLine: (weather, moon) => `${weather} · ${moon}`,
   roleTitles: {
     balanced: "Your best spot tonight",
     local_escape: "Nearby option",
@@ -306,11 +323,6 @@ const en: Strings = {
   stayGuidance:
     "To observe near home: an open space, away from streetlights, a wide view of the sky, safe and permitted access. Avoid dense forest, as trees hide most of the sky.",
   worthBadges: { strong: "Worth the drive", fair: "Clear improvement" },
-  stayTitle: "Your area already has good conditions",
-  stayBodyExcellent:
-    "The sky in your area is already good tonight. No analyzed trip brings enough benefit to be recommended. Just find an open spot away from direct lighting.",
-  stayBodyLimited:
-    "No spot around you improves conditions enough to justify the drive tonight.",
   stayAltNote:
     "Only if you want the darkest possible sky. The drive isn't necessary tonight.",
   moonLabel: "Moon",
@@ -322,8 +334,6 @@ const en: Strings = {
   moonRiseAt: (time) => `Rises ${time}`,
   bestWindowLine: (start, end) => `Best window ${start}–${end}`,
   goThere: "Get directions",
-  labelSky: "Sky quality",
-  labelWeather: "Weather",
   labelTrip: "Trip",
   skyLabels: [
     "Heavily polluted",
@@ -335,20 +345,12 @@ const en: Strings = {
     "Exceptional sky",
   ],
   skyUnknown: "Unknown quality",
-  conditions: (score) => {
-    if (score >= 80) return "Excellent conditions";
-    if (score >= 65) return "Very good conditions";
-    if (score >= 50) return "Good conditions";
-    if (score >= 35) return "Fair conditions";
-    return "Poor conditions";
-  },
   cloudLabel: (p) => {
     if (p <= 10) return "Clear";
     if (p <= 30) return "A few clouds";
     if (p <= 60) return "Fairly cloudy";
     return "Mostly cloudy";
   },
-  cloudDetail: (p) => `${p}% cloud cover`,
   tripValue: (km, minutes) =>
     minutes !== null ? `≈ ${minutes} min` : `${km} km`,
   darker: (ratio) => `≈ ${ratio}× darker sky`,
