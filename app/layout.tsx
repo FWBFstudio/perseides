@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 
@@ -9,15 +9,19 @@ const geistSans = Geist({
 
 export const metadata: Metadata = {
   title: "Perseides",
-  description: "Trouver le meilleur endroit pour observer le ciel ce soir.",
+  description: "Trouve le meilleur endroit pour observer le ciel ce soir.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#050609",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="fr"
-      className={`${geistSans.variable} h-full antialiased`}
-    >
+    <html lang="fr" className={`${geistSans.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

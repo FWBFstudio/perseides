@@ -1,18 +1,169 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #050609;
+  --foreground: #d9dde6;
+  --muted: #8b93a3;
+  --moon: #c2c8d6;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-moon: var(--moon);
   --font-sans: var(--font-geist-sans);
 }
 
-body {
+html {
   background: var(--background);
+}
+
+body {
+  background:
+    radial-gradient(ellipse 120% 60% at 50% 110%, #0d1220 0%, transparent 60%),
+    linear-gradient(to bottom, #030408 0%, #050609 55%, #070a12 100%);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  min-height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  overflow-x: hidden;
+}
+
+/* Champ d'étoiles : deux couches de points en box-shadow, animées en opacité uniquement. */
+.starfield,
+.starfield::before,
+.starfield::after {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+}
+
+.starfield::before {
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, rgba(220, 228, 245, 0.9), transparent 100%),
+    radial-gradient(1px 1px at 28% 62%, rgba(200, 210, 235, 0.7), transparent 100%),
+    radial-gradient(1.5px 1.5px at 41% 31%, rgba(235, 240, 250, 0.85), transparent 100%),
+    radial-gradient(1px 1px at 55% 74%, rgba(210, 218, 240, 0.6), transparent 100%),
+    radial-gradient(1px 1px at 63% 12%, rgba(225, 232, 248, 0.8), transparent 100%),
+    radial-gradient(1.5px 1.5px at 77% 44%, rgba(238, 242, 252, 0.9), transparent 100%),
+    radial-gradient(1px 1px at 86% 68%, rgba(205, 214, 238, 0.65), transparent 100%),
+    radial-gradient(1px 1px at 92% 25%, rgba(222, 230, 246, 0.75), transparent 100%),
+    radial-gradient(1px 1px at 8% 84%, rgba(215, 223, 242, 0.6), transparent 100%),
+    radial-gradient(1px 1px at 47% 91%, rgba(228, 234, 249, 0.55), transparent 100%);
+}
+
+.starfield::after {
+  background-image:
+    radial-gradient(1px 1px at 19% 42%, rgba(230, 236, 250, 0.8), transparent 100%),
+    radial-gradient(1.5px 1.5px at 34% 8%, rgba(240, 244, 253, 0.9), transparent 100%),
+    radial-gradient(1px 1px at 51% 55%, rgba(212, 220, 241, 0.6), transparent 100%),
+    radial-gradient(1px 1px at 69% 83%, rgba(224, 231, 247, 0.7), transparent 100%),
+    radial-gradient(1.5px 1.5px at 82% 15%, rgba(236, 241, 252, 0.85), transparent 100%),
+    radial-gradient(1px 1px at 95% 52%, rgba(218, 226, 244, 0.65), transparent 100%),
+    radial-gradient(1px 1px at 5% 33%, rgba(226, 233, 248, 0.7), transparent 100%),
+    radial-gradient(1px 1px at 73% 29%, rgba(214, 222, 242, 0.6), transparent 100%);
+  animation: twinkle 7s ease-in-out infinite alternate;
+}
+
+.starfield::before {
+  animation: drift 22s ease-in-out infinite alternate;
+}
+
+@keyframes twinkle {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(3px, -4px, 0);
+  }
+}
+
+/* Apparition du texte en fondu échelonné. */
+.text-reveal {
+  opacity: 0;
+  transform: translateY(12px);
+  animation: text-reveal 1s ease-out forwards;
+}
+
+@keyframes text-reveal {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Étoile filante : un trait fin qui traverse lentement le ciel, à intervalle long. */
+.meteor {
+  position: fixed;
+  top: 14%;
+  left: -12%;
+  width: 90px;
+  height: 1px;
+  background: linear-gradient(to right, transparent, rgba(235, 240, 250, 0.9));
+  transform: rotate(18deg);
+  opacity: 0;
+  pointer-events: none;
+  animation: meteor 11s linear infinite;
+  animation-delay: 4s;
+}
+
+.meteor::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: rgba(240, 244, 252, 0.95);
+  box-shadow: 0 0 6px 1px rgba(235, 240, 250, 0.8);
+  transform: translateY(-50%);
+}
+
+@keyframes meteor {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(18deg);
+    opacity: 0;
+  }
+  2% {
+    opacity: 0.9;
+  }
+  8% {
+    transform: translate3d(130vw, 42vw, 0) rotate(18deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(130vw, 42vw, 0) rotate(18deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .starfield::after {
+    animation: none;
+    opacity: 1;
+  }
+  .meteor {
+    animation: none;
+    opacity: 0;
+  }
+  .text-reveal {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
 }
