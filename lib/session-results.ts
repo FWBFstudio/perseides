@@ -23,14 +23,17 @@ export interface StoredAnalysis {
   position: { lat: number; lon: number };
   /** Horodatage de l'analyse (ms). */
   at: number;
+  /** Libellé du lieu analysé, pour le rappeler au retour (jamais transmis). */
+  label?: string;
 }
 
 export function saveAnalysis(
   data: RecommendResponse,
-  position: { lat: number; lon: number }
+  position: { lat: number; lon: number },
+  label?: string
 ): void {
   try {
-    const payload: StoredAnalysis = { data, position, at: Date.now() };
+    const payload: StoredAnalysis = { data, position, at: Date.now(), label };
     sessionStorage.setItem(ANALYSIS_KEY, JSON.stringify(payload));
   } catch {
     // stockage indisponible : la continuité est un confort, jamais un prérequis

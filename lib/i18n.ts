@@ -80,6 +80,17 @@ export interface Strings {
   analyzedFooter: (count: number) => string;
   restart: string;
   refreshConditions: string;
+  chooseAnotherPlace: string;
+  tryAnotherLocation: string;
+  useMyLocation: string;
+  locationFieldLabel: string;
+  locationPlaceholder: string;
+  invalidCoordinates: string;
+  placeNotFound: string;
+  analyzeHere: string;
+  cancel: string;
+  myLocation: string;
+  analyzingPlace: (label: string) => string;
   tonightTitle: string;
   bestWindowLabel: string;
   whereToLookLabel: string;
@@ -208,6 +219,17 @@ const fr: Strings = {
   analyzedFooter: (count) => `${count} points analysés`,
   restart: "Recommencer",
   refreshConditions: "Actualiser les conditions",
+  chooseAnotherPlace: "Choisir un autre lieu",
+  tryAnotherLocation: "Tester un autre lieu",
+  useMyLocation: "Utiliser ma position",
+  locationFieldLabel: "Ville, adresse ou coordonnées GPS",
+  locationPlaceholder: "Ex. Lille ou 50.63, 3.06",
+  invalidCoordinates: "Coordonnées GPS invalides",
+  placeNotFound: "Impossible de trouver ce lieu",
+  analyzeHere: "Analyser ce lieu",
+  cancel: "Annuler",
+  myLocation: "Ma position",
+  analyzingPlace: (label) => `Lieu analysé : ${label}`,
   tonightTitle: "Ce soir",
   bestWindowLabel: "Meilleur créneau",
   whereToLookLabel: "Où regarder",
@@ -349,6 +371,17 @@ const en: Strings = {
   analyzedFooter: (count) => `${count} locations analyzed`,
   restart: "Start over",
   refreshConditions: "Refresh conditions",
+  chooseAnotherPlace: "Choose another place",
+  tryAnotherLocation: "Try another location",
+  useMyLocation: "Use my location",
+  locationFieldLabel: "City, address or GPS coordinates",
+  locationPlaceholder: "e.g. London or 51.50, -0.12",
+  invalidCoordinates: "Invalid GPS coordinates",
+  placeNotFound: "We couldn't find this place",
+  analyzeHere: "Analyze this place",
+  cancel: "Cancel",
+  myLocation: "My location",
+  analyzingPlace: (label) => `Analyzing: ${label}`,
   tonightTitle: "Tonight",
   bestWindowLabel: "Best viewing",
   whereToLookLabel: "Where to look",

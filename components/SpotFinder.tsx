@@ -9,6 +9,8 @@ import type {
 } from "@/types";
 import { STRINGS, type Lang, type Strings } from "@/lib/i18n";
 import ShowerGuidanceCard from "@/components/ShowerGuidance";
+import LocationPicker from "@/components/LocationPicker";
+import { formatCoordinates, parseLocationInput } from "@/lib/location-input";
 import {
   clearAnalysis,
   loadAnalysis,
@@ -24,7 +26,8 @@ type Phase =
   | { name: "locating" }
   | { name: "analyzing" }
   | { name: "done"; data: RecommendResponse }
-  | { name: "denied" }
+  /** Choix d'un lieu. `previous` permet d'annuler sans rien perdre. */
+  | { name: "picking"; previous: RecommendResponse | null; message: string | null }
   | { name: "error"; message: string };
 
 /** Position de debug via ?pos=lat,lon — jamais stockée, lecture au clic uniquement. */
@@ -97,8 +100,8 @@ function StatusSequence({ messages }: { messages: string[] }) {
 export default function SpotFinder({ lang }: { lang: Lang }) {
   const t = STRINGS[lang];
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
-  const [city, setCity] = useState("");
   const [stale, setStale] = useState(false);
+  const [placeLabel, setPlaceLabel] = useState<string | null>(null);
   const [lastPosition, setLastPosition] = useState<{
     lat: number;
     lon: number;
@@ -112,13 +115,18 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
       setPhase({ name: "done", data: restored.data });
       setStale(restored.stale);
       setLastPosition(restored.position);
+      setPlaceLabel(restored.label ?? null);
     }
     // Le masque anti-flash posé par le script inline n'a plus lieu d'être.
     delete document.documentElement.dataset.restoring;
   }, []);
 
-  async function analyze(position: { lat: number; lon: number }) {
+  async function analyze(
+    position: { lat: number; lon: number },
+    label?: string
+  ) {
     setPhase({ name: "analyzing" });
+    if (label !== undefined) setPlaceLabel(label);
     try {
       const res = await fetch("/api/recommend", {
         method: "POST",
@@ -127,7 +135,7 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
       });
       if (!res.ok) throw new Error(`API ${res.status}`);
       const data = (await res.json()) as RecommendResponse;
-      saveAnalysis(data, position);
+      saveAnalysis(data, position, label ?? placeLabel ?? undefined);
       setLastPosition(position);
       setStale(false);
       setPhase({ name: "done", data });
@@ -136,10 +144,10 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
     }
   }
 
-  async function findSpot() {
+  async function locateAndAnalyze(previous: RecommendResponse | null = null) {
     const debug = debugPosition();
     if (debug) {
-      await analyze(debug);
+      await analyze(debug, t.myLocation);
       return;
     }
     setPhase({ name: "locating" });
@@ -156,50 +164,82 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
           })
         );
       } catch {}
-      await analyze(position);
+      await analyze(position, t.myLocation);
     } catch {
-      setPhase({ name: "denied" });
+      // Permission refusée ou indisponible : on bascule sur la saisie
+      // manuelle sans jamais bloquer l'utilisateur.
+      setPhase({ name: "picking", previous, message: t.deniedHint });
     }
   }
 
-  async function searchCity() {
-    const name = city.trim();
-    if (!name) return;
+  /** Coordonnées explicites : aucun appel réseau. Sinon, géocodage. */
+  async function submitLocation(raw: string) {
+    const parsed = parseLocationInput(raw);
+    const previous = phase.name === "picking" ? phase.previous : null;
+
+    if (parsed.kind === "coordinates") {
+      await analyze(
+        { lat: parsed.lat, lon: parsed.lon },
+        formatCoordinates(parsed.lat, parsed.lon)
+      );
+      return;
+    }
+    if (parsed.kind !== "place") {
+      setPhase({ name: "picking", previous, message: t.invalidCoordinates });
+      return;
+    }
+
     setPhase({ name: "locating" });
     try {
       const res = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&language=${lang}`
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(parsed.query)}&count=5&language=${lang}`
       );
       const json = (await res.json()) as {
-        results?: { latitude: number; longitude: number; country_code?: string }[];
+        results?: {
+          latitude: number;
+          longitude: number;
+          name?: string;
+          country?: string;
+          country_code?: string;
+        }[];
       };
-      const hit =
-        json.results?.find((r) => r.country_code === "FR") ?? json.results?.[0];
+      const hit = json.results?.[0];
       if (!hit) {
-        setPhase({ name: "error", message: t.cityNotFound });
+        setPhase({ name: "picking", previous, message: t.placeNotFound });
         return;
       }
       // Ville saisie volontairement : réutilisable pour situer un vœu.
       try {
         sessionStorage.setItem(
           "perseides-wish-place",
-          JSON.stringify({ city: name })
+          JSON.stringify({ city: hit.name ?? parsed.query })
         );
       } catch {}
-      await analyze({ lat: hit.latitude, lon: hit.longitude });
+      const label = [hit.name ?? parsed.query, hit.country]
+        .filter(Boolean)
+        .join(", ");
+      await analyze({ lat: hit.latitude, lon: hit.longitude }, label);
     } catch {
-      setPhase({ name: "error", message: t.citySearchFailed });
+      setPhase({ name: "picking", previous, message: t.citySearchFailed });
     }
   }
 
   if (phase.name === "idle" || phase.name === "error") {
     return (
-      <div className="analysis-entry flex flex-col items-center gap-6">
+      <div className="analysis-entry flex flex-col items-center gap-4">
         <button
-          onClick={findSpot}
+          onClick={() => locateAndAnalyze()}
           className="pressable rounded-full border border-accent/40 bg-accent/5 px-10 py-4 text-base tracking-[0.04em] text-accent hover:border-accent/70 hover:bg-accent/10"
         >
           {t.cta}
+        </button>
+        <button
+          onClick={() =>
+            setPhase({ name: "picking", previous: null, message: null })
+          }
+          className="pressable rounded-full px-4 py-2 text-[0.8rem] tracking-[0.04em] text-muted hover:text-foreground"
+        >
+          {t.chooseAnotherPlace}
         </button>
         {phase.name === "error" && (
           <p className="max-w-[20rem] text-sm text-muted">{phase.message}</p>
@@ -226,32 +266,21 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
     );
   }
 
-  if (phase.name === "denied") {
+  if (phase.name === "picking") {
+    const previous = phase.previous;
     return (
-      <div className="flex w-full max-w-[20rem] flex-col items-center gap-4">
-        <p className="text-sm leading-relaxed text-muted">{t.deniedHint}</p>
-        <form
-          className="flex w-full gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            searchCity();
-          }}
-        >
-          <input
-            value={city}
-            onChange={(event) => setCity(event.target.value)}
-            placeholder={t.cityPlaceholder}
-            autoFocus
-            className="min-w-0 flex-1 rounded-full border border-white/15 bg-transparent px-5 py-3 text-base text-foreground placeholder:text-muted/50 focus:border-accent/50 focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="pressable shrink-0 rounded-full border border-accent/40 px-5 py-3 text-sm text-accent hover:border-accent/70"
-          >
-            {t.citySubmit}
-          </button>
-        </form>
-      </div>
+      <LocationPicker
+        t={t}
+        error={phase.message}
+        canCancel={previous !== null}
+        onSubmit={(value) => submitLocation(value)}
+        onUseMyLocation={() => locateAndAnalyze(previous)}
+        onCancel={() => {
+          // Annuler ne détruit rien : on retrouve l'analyse précédente.
+          if (previous) setPhase({ name: "done", data: previous });
+          else setPhase({ name: "idle" });
+        }}
+      />
     );
   }
 
@@ -259,6 +288,14 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
     <Results
       data={phase.data}
       t={t}
+      placeLabel={placeLabel}
+      onChangePlace={() =>
+        setPhase({
+          name: "picking",
+          previous: phase.name === "done" ? phase.data : null,
+          message: null,
+        })
+      }
       stale={stale}
       onRefresh={lastPosition ? () => analyze(lastPosition) : undefined}
       onReset={() => {
@@ -540,12 +577,16 @@ function StayCard({ data, t }: { data: RecommendResponse; t: Strings }) {
 function Results({
   data,
   t,
+  placeLabel,
+  onChangePlace,
   stale,
   onRefresh,
   onReset,
 }: {
   data: RecommendResponse;
   t: Strings;
+  placeLabel: string | null;
+  onChangePlace: () => void;
   stale: boolean;
   onRefresh?: () => void;
   onReset: () => void;
@@ -559,6 +600,12 @@ function Results({
 
   return (
     <div className="flex w-full max-w-md flex-col items-center gap-4 pb-10">
+      {placeLabel && (
+        <p className="text-reveal w-full px-2 text-center text-[0.65rem] tracking-[0.06em] text-muted/80">
+          {t.analyzingPlace(placeLabel)}
+        </p>
+      )}
+
       {stay ? (
         <div className="text-reveal w-full [animation-delay:0.05s]">
           <StayCard data={data} t={t} />
@@ -635,6 +682,12 @@ function Results({
             {t.refreshConditions}
           </button>
         )}
+        <button
+          onClick={onChangePlace}
+          className="pressable rounded-full border border-white/12 px-6 py-2.5 text-sm tracking-[0.04em] text-foreground/90 hover:border-white/30"
+        >
+          {t.tryAnotherLocation}
+        </button>
         <button
           onClick={onReset}
           className="pressable px-3 py-2 text-sm tracking-[0.06em] text-muted underline-offset-4 hover:text-foreground"
