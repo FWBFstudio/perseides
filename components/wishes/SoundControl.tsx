@@ -57,7 +57,7 @@ export default function SoundControl({ lang }: { lang: Lang }) {
               role="radio"
               aria-checked={choice === name}
               onClick={() => select(name)}
-              className={`text-left text-[0.65rem] tracking-[0.2em] uppercase transition-colors ${
+              className={`pressable px-1 py-1 text-left text-[0.65rem] tracking-[0.2em] uppercase ${
                 choice === name
                   ? "text-accent"
                   : "text-muted/60 hover:text-muted"
@@ -71,7 +71,7 @@ export default function SoundControl({ lang }: { lang: Lang }) {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="text-[0.65rem] tracking-[0.2em] text-muted/50 uppercase transition-colors hover:text-muted"
+        className="pressable px-1 py-2 text-[0.65rem] tracking-[0.2em] text-muted/50 uppercase hover:text-muted"
       >
         {t.soundLabel} · {choice === "off" ? t.soundOff : choice}
       </button>

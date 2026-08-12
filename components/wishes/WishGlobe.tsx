@@ -90,7 +90,8 @@ export default function WishGlobe({
       canvas.height = Math.round(rect.height * dpr);
     }
     resize();
-    window.addEventListener("resize", resize);
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
 
     fetch("/globe/land-dots.json")
       .then((r) => r.json())
@@ -118,7 +119,7 @@ export default function WishGlobe({
       const h = canvas.height;
       const cx = w / 2;
       const cy = h / 2;
-      const radius = Math.min(w, h) * 0.42;
+      const radius = Math.min(w * 0.48, h * 0.52);
 
       emergence = Math.min(1, emergence + dt / 2.2);
       const spin = reducedMotion ? BASE_SPIN * 0.15 : BASE_SPIN;
@@ -166,7 +167,7 @@ export default function WishGlobe({
         const sy = cy - y2 * radius;
         const depth = Math.max(0, Math.min(1, (z2 + 0.15) / 1.15));
         const alpha =
-          emergence * (z2 < 0 ? 0.07 : 0.2 + 0.62 * depth * depth);
+          emergence * (z2 < 0 ? 0.08 : 0.24 + 0.66 * depth * depth);
         ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
         ctx.fillRect(sx, sy, dotSize, dotSize);
       }
@@ -199,7 +200,7 @@ export default function WishGlobe({
           // Halo doux
           const haloR = radius * (0.09 + 0.025 * breathe);
           const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, haloR);
-          halo.addColorStop(0, `rgba(127,214,226,${0.45 * a})`);
+          halo.addColorStop(0, `rgba(127,214,226,${0.5 * a})`);
           halo.addColorStop(1, "rgba(127,214,226,0)");
           ctx.fillStyle = halo;
           ctx.beginPath();
@@ -235,9 +236,9 @@ export default function WishGlobe({
           if (connectorIntensity > 0.02) {
             const ax = cx;
             const ay = -6 * dpr; // ancre : juste au-dessus du canvas (la card)
-            const mx = (sx + ax) / 2 + (sx < cx ? 1 : -1) * radius * 0.07;
+            const mx = (sx + ax) / 2 + (sx < cx ? 1 : -1) * radius * 0.09;
             const my = (sy + ay) / 2;
-            const steps = 16;
+            const steps = 22;
             // reduced-motion : apparition sans dessin progressif
             const progress = reducedMotion ? 1 : connectorIntensity;
             const shown = Math.floor(steps * progress);
@@ -246,10 +247,10 @@ export default function WishGlobe({
               const q = 1 - p;
               const dxp = q * q * sx + 2 * q * p * mx + p * p * ax;
               const dyp = q * q * sy + 2 * q * p * my + p * p * ay;
-              const fade = 1 - p * 0.75; // s'efface près de la card
-              ctx.fillStyle = `rgba(127,214,226,${0.4 * a * connectorIntensity * fade})`;
+              const fade = 1 - p * 0.5; // s'efface en approchant de la card
+              ctx.fillStyle = `rgba(160,228,238,${0.85 * a * connectorIntensity * fade})`;
               ctx.beginPath();
-              ctx.arc(dxp, dyp, Math.max(0.8, dpr * 0.7), 0, Math.PI * 2);
+              ctx.arc(dxp, dyp, Math.max(1.2, dpr * 1.15), 0, Math.PI * 2);
               ctx.fill();
             }
           }
@@ -266,7 +267,7 @@ export default function WishGlobe({
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
+      observer.disconnect();
     };
   }, [reducedMotion]);
 
@@ -274,7 +275,7 @@ export default function WishGlobe({
     <canvas
       ref={canvasRef}
       aria-hidden
-      className="h-full w-full"
+      className="absolute inset-0 h-full w-full"
       style={{ display: "block" }}
     />
   );

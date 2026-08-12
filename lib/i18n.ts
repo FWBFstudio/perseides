@@ -79,7 +79,10 @@ export interface Strings {
   noRecommendation: string;
   analyzedFooter: (count: number) => string;
   restart: string;
+  safetyTitle: string;
   safetyNote: string;
+  privacyLink: string;
+  withLovable: string;
   wishCta: string;
   skyCta: string;
   wishTitle: string;
@@ -120,17 +123,17 @@ const fr: Strings = {
     local_setting: "Meilleur cadre local",
   },
   localSettingNote:
-    "Ciel régional similaire — ce lieu peut t'aider à t'éloigner des éclairages directs et à trouver une vue plus dégagée. Cherche sur place une zone ouverte.",
+    "Le ciel régional est similaire. Ce lieu peut t'aider à t'éloigner des éclairages directs et à trouver une vue plus dégagée. Cherche sur place une zone ouverte.",
   stayGuidance:
-    "Pour observer près de chez toi : un espace ouvert, loin des lampadaires, une large vue sur le ciel, un accès sûr et autorisé. Évite les forêts denses — les arbres masquent l'essentiel du ciel.",
+    "Pour observer près de chez toi : un espace ouvert, loin des lampadaires, une large vue sur le ciel, un accès sûr et autorisé. Évite les forêts denses, car les arbres masquent l'essentiel du ciel.",
   worthBadges: { strong: "Ça vaut le trajet", fair: "Gain net" },
   stayTitle: "Ton secteur offre déjà de bonnes conditions",
   stayBodyExcellent:
-    "Le ciel de ton secteur est déjà bon ce soir. Aucun déplacement analysé n'apporte assez de bénéfice pour être recommandé — trouve simplement un endroit dégagé, loin des éclairages directs.",
+    "Le ciel de ton secteur est déjà bon ce soir. Aucun déplacement analysé n'apporte assez de bénéfice pour être recommandé. Trouve simplement un endroit dégagé, loin des éclairages directs.",
   stayBodyLimited:
     "Aucun spot autour de toi n'améliore assez les conditions pour justifier le trajet ce soir.",
   stayAltNote:
-    "Seulement si tu veux le ciel le plus sombre — le déplacement n'est pas indispensable ce soir.",
+    "Seulement si tu veux le ciel le plus sombre. Le déplacement n'est pas indispensable ce soir.",
   moonLabel: "Lune",
   moonNew: "Nouvelle Lune",
   moonFull: "Pleine Lune",
@@ -174,7 +177,7 @@ const fr: Strings = {
   nearTown: (town) => `près de ${town}`,
   areaName: (town) => (town ? `Zone favorable près de ${town}` : "Zone favorable"),
   areaHint:
-    "Zone estimée : repère un bord de route ou un chemin dégagé une fois sur place.",
+    "Zone estimée : Perseides identifie ici de bonnes conditions astronomiques, pas un lieu d'observation vérifié.",
   kindNames: {
     viewpoint: "Point de vue",
     picnic_site: "Aire de pique-nique",
@@ -189,8 +192,11 @@ const fr: Strings = {
   noRecommendation: "Aucune amélioration nette trouvée autour de toi ce soir.",
   analyzedFooter: (count) => `${count} points analysés`,
   restart: "Recommencer",
+  safetyTitle: "Avant de partir",
+  privacyLink: "Confidentialité & sécurité",
+  withLovable: "avec",
   safetyNote:
-    "Perseides estime des conditions astronomiques à partir de modèles. Éclairage réel, accessibilité, horaires et sécurité du lieu ne sont pas vérifiés — juge sur place.",
+    "Perseides estime les conditions à partir de données météo, astronomiques, cartographiques et de pollution lumineuse. L'accès, l'éclairage local, le terrain, la sécurité et les conditions réelles sur place ne sont pas garantis. Vérifie l'accès et respecte les propriétés privées.",
   wishCta: "Faire un vœu",
   skyCta: "Voir les vœux du monde",
   wishTitle: "Fais un vœu",
@@ -231,17 +237,17 @@ const en: Strings = {
     local_setting: "Better local setting",
   },
   localSettingNote:
-    "Similar regional sky darkness — this spot may help you get away from direct lighting and find a more open view. Look for an open area once there.",
+    "Regional sky darkness is similar. This spot may help you get away from direct lighting and find a more open view. Look for an open area once there.",
   stayGuidance:
-    "To observe near home: an open space, away from streetlights, a wide view of the sky, safe and permitted access. Avoid dense forest — trees hide most of the sky.",
+    "To observe near home: an open space, away from streetlights, a wide view of the sky, safe and permitted access. Avoid dense forest, as trees hide most of the sky.",
   worthBadges: { strong: "Worth the drive", fair: "Clear improvement" },
   stayTitle: "Your area already has good conditions",
   stayBodyExcellent:
-    "The sky in your area is already good tonight. No analyzed trip brings enough benefit to be recommended — just find an open spot away from direct lighting.",
+    "The sky in your area is already good tonight. No analyzed trip brings enough benefit to be recommended. Just find an open spot away from direct lighting.",
   stayBodyLimited:
     "No spot around you improves conditions enough to justify the drive tonight.",
   stayAltNote:
-    "Only if you want the darkest possible sky — the drive isn't necessary tonight.",
+    "Only if you want the darkest possible sky. The drive isn't necessary tonight.",
   moonLabel: "Moon",
   moonNew: "New Moon",
   moonFull: "Full Moon",
@@ -284,7 +290,7 @@ const en: Strings = {
   darkerSub: "than where you are",
   nearTown: (town) => `near ${town}`,
   areaName: (town) => (town ? `Favorable area near ${town}` : "Favorable area"),
-  areaHint: "Estimated area — look for a roadside or open path once you're there.",
+  areaHint: "Estimated area: Perseides found favorable astronomical conditions here, not a verified observing location.",
   kindNames: {
     viewpoint: "Viewpoint",
     picnic_site: "Picnic area",
@@ -299,8 +305,11 @@ const en: Strings = {
   noRecommendation: "No clear improvement found around you tonight.",
   analyzedFooter: (count) => `${count} locations analyzed`,
   restart: "Start over",
+  safetyTitle: "Before you go",
+  privacyLink: "Privacy & safety",
+  withLovable: "with",
   safetyNote:
-    "Perseides estimates astronomical conditions from models. Actual lighting, accessibility, opening hours and safety are not verified — use your judgment on site.",
+    "Perseides estimates observing conditions using weather, astronomical, mapping and light-pollution data. Access, local lighting, terrain, safety and actual conditions are not guaranteed. Check access and respect private property.",
   wishCta: "Make a wish",
   skyCta: "See the world's wishes",
   wishTitle: "Make a wish",

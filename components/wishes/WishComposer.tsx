@@ -110,7 +110,7 @@ export default function WishComposer({
         <button
           onClick={onClose}
           aria-label="close"
-          className="absolute top-[max(1.25rem,env(safe-area-inset-top))] right-6 text-2xl font-light text-muted/70 transition-colors hover:text-foreground"
+          className="pressable absolute top-[max(1.25rem,env(safe-area-inset-top))] right-6 px-2 text-2xl font-light text-muted/70 hover:text-foreground"
         >
           ×
         </button>
@@ -169,7 +169,7 @@ export default function WishComposer({
             <button
               onClick={send}
               disabled={!canSend}
-              className="rounded-full border border-accent/40 bg-accent/5 px-8 py-3.5 text-[0.95rem] tracking-[0.04em] text-accent transition-all duration-300 hover:border-accent/70 disabled:border-white/10 disabled:text-muted/40"
+              className="pressable rounded-full border border-accent/40 bg-accent/5 px-8 py-3.5 text-[0.95rem] tracking-[0.04em] text-accent hover:border-accent/70 disabled:border-white/10 disabled:text-muted/40"
             >
               {t.wishSend}
             </button>

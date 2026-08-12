@@ -15,13 +15,13 @@ export default function WishActions({ lang }: { lang: Lang }) {
       <div className="relative z-10 mt-2 flex flex-col items-center gap-4 pb-6">
         <button
           onClick={() => setComposing(true)}
-          className="rounded-full border border-white/12 px-7 py-3 text-sm tracking-[0.04em] text-foreground/90 transition-colors duration-300 hover:border-white/30"
+          className="pressable rounded-full border border-white/12 px-7 py-3 text-sm tracking-[0.04em] text-foreground/90 hover:border-white/30"
         >
           ✦ {t.wishCta}
         </button>
         <Link
           href="/sky"
-          className="text-[0.8rem] tracking-[0.06em] text-muted underline-offset-4 transition-colors hover:text-foreground"
+          className="pressable rounded-full px-3 py-2 text-[0.8rem] tracking-[0.06em] text-muted underline-offset-4 hover:text-foreground"
         >
           {t.skyCta} →
         </Link>

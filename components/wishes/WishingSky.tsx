@@ -180,7 +180,7 @@ export default function WishingSky({ lang }: { lang: Lang }) {
       </Link>
 
       {/* Zone de composition stable : le vœu flotte au-dessus du globe. */}
-      <div className="flex min-h-[38dvh] flex-col items-center justify-end px-8 pt-[max(4rem,env(safe-area-inset-top)+2.5rem)] pb-6 text-center">
+      <div className="flex min-h-[34dvh] flex-col items-center justify-end px-8 pt-[max(4rem,env(safe-area-inset-top)+2.5rem)] pb-3 text-center">
         {wishes === null || wishes.length === 0 ? (
           <p className="status-message text-sm tracking-[0.08em] text-muted/70">
             {t.skyListening}
@@ -191,7 +191,7 @@ export default function WishingSky({ lang }: { lang: Lang }) {
               {/* Wish card — annotation astronomique : surface pétrole
                   translucide, liseré cyan à peine perceptible, halo modéré. */}
               <article
-                className="mx-auto max-w-[21rem] rounded-3xl bg-[#0a1420]/75 px-6 py-5 ring-1 ring-accent/12 [box-shadow:0_0_50px_rgba(127,214,226,0.06)]"
+                className="mx-auto max-w-[21rem] rounded-3xl bg-[#0b1522]/90 px-6 py-5 ring-1 ring-accent/20 [box-shadow:0_0_60px_rgba(127,214,226,0.09)]"
                 aria-live="polite"
               >
                 {current.firstName && (
@@ -216,7 +216,7 @@ export default function WishingSky({ lang }: { lang: Lang }) {
         )}
       </div>
 
-      <div className="min-h-0 w-full flex-1">
+      <div className="relative min-h-0 w-full flex-1">
         <WishGlobe
           target={target}
           spot={spot}
@@ -225,10 +225,12 @@ export default function WishingSky({ lang }: { lang: Lang }) {
         />
       </div>
 
-      <div className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-6 z-20">
+      <div className="absolute top-[max(1.1rem,env(safe-area-inset-top))] right-5 z-20 flex flex-col items-end">
         <SoundControl lang={lang} />
       </div>
-      <div className="absolute right-4 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-20">
+      {/* Base sombre sous le footer : lisibilité garantie quand le globe
+          remonte sur les écrans courts, sans bloc visible. */}
+      <div className="absolute right-0 bottom-0 left-0 z-20 bg-gradient-to-t from-[#04090f] via-[#04090f]/85 to-transparent pt-8 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
         <Footer lang={lang} />
       </div>
     </main>

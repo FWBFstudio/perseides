@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { Geist } from "next/font/google";
 import { pickLang } from "@/lib/i18n";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -9,10 +10,41 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "Perseides",
-  description: "Trouve le meilleur endroit pour observer le ciel ce soir.",
-};
+const DESCRIPTIONS = {
+  fr: "Trouve le meilleur endroit pour observer le ciel ce soir, et découvre les vœux confiés au ciel ailleurs dans le monde.",
+  en: "Find the best place to watch the sky tonight, and see the wishes people elsewhere have sent into the night.",
+} as const;
+
+/**
+ * Metadata localisée FR/EN selon la même règle que l'interface. L'image Open
+ * Graph reste universelle (anglais) : une preview fiable prime sur une
+ * localisation fragile côté crawler.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = pickLang((await headers()).get("accept-language"));
+  const description = DESCRIPTIONS[lang];
+
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: { default: SITE_NAME, template: `%s` },
+    description,
+    applicationName: SITE_NAME,
+    alternates: { canonical: "/" },
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      title: SITE_NAME,
+      description,
+      url: "/",
+      locale: lang === "fr" ? "fr_FR" : "en_US",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: SITE_NAME,
+      description,
+    },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

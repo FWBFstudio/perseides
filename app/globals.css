@@ -7,6 +7,9 @@
   --muted: #76879b;
   --moon: #c2ccdb;
   --accent: #7fd6e2;
+  /* Courbes d'easing custom (les easings CSS natifs manquent d'intention). */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @theme inline {
@@ -35,6 +38,28 @@ body {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
   overflow-x: clip;
+}
+
+/* Tout élément pressable répond immédiatement au toucher : scale interruptible
+   (transition, pas keyframe), courbe forte, 160 ms. */
+.pressable {
+  transition:
+    transform 160ms var(--ease-out-strong),
+    border-color 200ms ease,
+    background-color 200ms ease,
+    color 200ms ease,
+    opacity 200ms ease;
+}
+
+.pressable:active {
+  transform: scale(0.97);
+}
+
+/* Focus clavier visible, cohérent avec l'accent, jamais agressif. */
+:focus-visible {
+  outline: 1px solid rgba(127, 214, 226, 0.55);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 /* Champ d'étoiles : deux couches de points en box-shadow, animées en opacité uniquement. */
@@ -100,7 +125,7 @@ body {
 .text-reveal {
   opacity: 0;
   transform: translateY(12px);
-  animation: text-reveal 1s ease-out forwards;
+  animation: text-reveal 0.9s var(--ease-out-strong) forwards;
 }
 
 @keyframes text-reveal {
@@ -165,6 +190,9 @@ body {
   }
 }
 
+/* ease-in assumé ici : contrairement à une entrée d'UI (où il paraîtrait
+   lent), une dissolution doit d'abord laisser le texte lisible, puis partir.
+   Le mouvement suit l'intention, pas la règle générale. */
 .wish-dissolve-slow {
   animation: wish-dissolve-slow 1.7s ease-in forwards;
 }

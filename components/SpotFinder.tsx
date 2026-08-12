@@ -166,7 +166,7 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
       <div className="flex flex-col items-center gap-6">
         <button
           onClick={findSpot}
-          className="rounded-full border border-accent/40 bg-accent/5 px-10 py-4 text-base tracking-[0.04em] text-accent transition-colors duration-300 hover:border-accent/70 hover:bg-accent/10 active:scale-[0.98]"
+          className="pressable rounded-full border border-accent/40 bg-accent/5 px-10 py-4 text-base tracking-[0.04em] text-accent hover:border-accent/70 hover:bg-accent/10"
         >
           {t.cta}
         </button>
@@ -215,7 +215,7 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
           />
           <button
             type="submit"
-            className="shrink-0 rounded-full border border-accent/40 px-5 py-3 text-sm text-accent transition-colors hover:border-accent/70"
+            className="pressable shrink-0 rounded-full border border-accent/40 px-5 py-3 text-sm text-accent hover:border-accent/70"
           >
             {t.citySubmit}
           </button>
@@ -376,12 +376,14 @@ function BestCard({
         <p className="mt-4 text-xs leading-relaxed text-muted/70">{t.areaHint}</p>
       )}
 
-      <a
-        href={navigationUrl(destination, name)}
-        className="mt-6 block w-full rounded-full bg-accent py-4 text-center text-base font-medium tracking-[0.04em] text-[#0a1420] transition-opacity hover:opacity-90 active:scale-[0.99]"
-      >
-        {t.goThere}
-      </a>
+      <div className="mt-4 flex justify-end border-t border-white/8 pt-3">
+        <a
+          href={navigationUrl(destination, name)}
+          className="pressable -mr-2 rounded-full px-4 py-2.5 text-base tracking-[0.04em] text-accent hover:text-accent/80"
+        >
+          {t.goThere} →
+        </a>
+      </div>
     </article>
   );
 }
@@ -432,12 +434,14 @@ function AltCard({
       {note && (
         <p className="mt-2 text-xs leading-relaxed text-muted/70">{note}</p>
       )}
-      <a
-        href={navigationUrl(destination, name)}
-        className="mt-3 inline-block text-sm tracking-[0.04em] text-accent/90 underline-offset-4 transition-colors hover:text-accent"
-      >
-        {t.goThere} →
-      </a>
+      <div className="mt-2 flex justify-end">
+        <a
+          href={navigationUrl(destination, name)}
+          className="pressable -mr-2 rounded-full px-4 py-2.5 text-sm tracking-[0.04em] text-accent/90 hover:text-accent"
+        >
+          {t.goThere} →
+        </a>
+      </div>
     </article>
   );
 }
@@ -525,7 +529,7 @@ function Results({
         <div
           key={reco.role}
           className="text-reveal w-full"
-          style={{ animationDelay: `${0.25 + i * 0.15}s` }}
+          style={{ animationDelay: `${0.18 + i * 0.1}s` }}
         >
           <AltCard
             reco={reco}
@@ -542,7 +546,7 @@ function Results({
       ))}
 
       {!stay && (
-        <div className="text-reveal mt-1 w-full px-2 text-left [animation-delay:0.6s]">
+        <div className="text-reveal mt-1 w-full px-2 text-left [animation-delay:0.42s]">
           <p className="text-[0.58rem] tracking-[0.18em] text-muted/70 uppercase">
             {t.currentTitle}
           </p>
@@ -560,12 +564,17 @@ function Results({
         {t.analyzedFooter(data.analyzedCount)} · {data.sources.weather} ·{" "}
         {data.sources.lightPollution} · {data.sources.places}
       </p>
-      <p className="max-w-[22rem] text-center text-[0.6rem] leading-relaxed text-muted/40">
-        {t.safetyNote}
-      </p>
+      <div className="max-w-[22rem] text-center">
+        <p className="text-[0.58rem] tracking-[0.16em] text-muted/50 uppercase">
+          {t.safetyTitle}
+        </p>
+        <p className="mt-1 text-[0.6rem] leading-relaxed text-muted/40">
+          {t.safetyNote}
+        </p>
+      </div>
       <button
         onClick={onReset}
-        className="mt-1 text-sm tracking-[0.06em] text-muted underline-offset-4 transition-colors hover:text-foreground"
+        className="pressable mt-1 px-3 py-2 text-sm tracking-[0.06em] text-muted underline-offset-4 hover:text-foreground"
       >
         {t.restart}
       </button>

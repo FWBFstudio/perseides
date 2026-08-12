@@ -1,4 +1,5 @@
-import { SOCIAL_LINKS } from "@/lib/social";
+import Link from "next/link";
+import { LOVABLE_URL, SOCIAL_LINKS } from "@/lib/social";
 import { STRINGS, type Lang } from "@/lib/i18n";
 
 const ICONS: { key: keyof typeof SOCIAL_LINKS; label: string; path: string }[] = [
@@ -19,16 +20,24 @@ const ICONS: { key: keyof typeof SOCIAL_LINKS; label: string; path: string }[] =
   },
 ];
 
-/** Ligne auteur discrète — n'affiche que les liens réellement configurés. */
+/** Ligne auteur discrète : crédit, liens sociaux, confidentialité. */
 export default function Footer({ lang }: { lang: Lang }) {
   const t = STRINGS[lang];
   const links = ICONS.filter((icon) => SOCIAL_LINKS[icon.key]);
 
   return (
-    <footer className="relative z-10 flex items-center justify-center gap-4 pt-2 pb-1">
+    <footer className="relative z-10 flex flex-wrap items-center justify-center gap-x-1 gap-y-1 pt-2 pb-1">
       <span className="text-[0.62rem] tracking-[0.12em] text-muted/40">
-        {t.madeBy}
+        {t.madeBy} · {t.withLovable}
       </span>
+      <a
+        href={LOVABLE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="pressable rounded px-1 py-2 text-[0.62rem] tracking-[0.12em] text-muted/50 hover:text-muted"
+      >
+        Lovable
+      </a>
       {links.map((icon) => (
         <a
           key={icon.key}
@@ -36,13 +45,19 @@ export default function Footer({ lang }: { lang: Lang }) {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={icon.label}
-          className="text-muted/40 transition-colors hover:text-muted"
+          className="pressable rounded p-2 text-muted/40 hover:text-muted"
         >
           <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3" aria-hidden>
             <path d={icon.path} />
           </svg>
         </a>
       ))}
+      <Link
+        href="/privacy"
+        className="pressable rounded px-1.5 py-2 text-[0.62rem] tracking-[0.12em] text-muted/40 underline-offset-2 hover:text-muted"
+      >
+        {t.privacyLink}
+      </Link>
     </footer>
   );
 }
