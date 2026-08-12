@@ -13,7 +13,12 @@ const BEARINGS: { label: string; degrees: number }[] = [
   { label: "NO", degrees: 315 },
 ];
 
-const RADII_KM = [10, 25, 50];
+/**
+ * Anneaux resserrés en local (4/8/15 km) pour détecter une « sortie de ville »
+ * à quelques minutes, puis élargis (25/50 km) pour les vrais ciels sombres.
+ * 5 anneaux × 8 directions + position = 41 points, toujours 1 seul appel météo.
+ */
+const RADII_KM = [4, 8, 15, 25, 50];
 
 /** Point d'arrivée depuis un point, un cap et une distance (formule orthodromique directe). */
 function destination(from: Coordinates, bearingDeg: number, distanceKm: number): Coordinates {

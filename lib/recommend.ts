@@ -10,40 +10,66 @@ import { getDrivingMinutes } from "@/lib/providers/routing";
 import { skyRank } from "@/lib/sky-quality";
 
 /**
- * Sprint 3.1 — la question n'est plus « quel est le meilleur ciel ? » mais
- * « est-ce que ça vaut le déplacement ? ».
+ * Valeur du déplacement (Sprint 3.1, étendu 3.2).
  *
- * Deux notions séparées :
- * - qualité d'observation (scoring.ts) : pollution lumineuse + météo, 0–100 ;
- * - valeur du déplacement : le gain de qualité justifie-t-il les minutes de
- *   route ?
+ * La qualité comparée est désormais la qualité de la MEILLEURE FENÊTRE de la
+ * nuit (skyglow + météo horaire + lune horaire, lib/observation.ts) : on
+ * compare ce qui est réellement accessible ici cette nuit avec ce qui est
+ * réellement accessible là-bas — une pleine Lune haute écrase l'écart de
+ * skyglow, une Lune qui se couche tôt peut re-justifier un déplacement.
  *
- * Heuristique des minutes justifiées (non linéaire) :
- *   justified = gain × k(qualité actuelle) [+ bonus palier]
- * où k décroît quand la position actuelle est déjà bonne — rendements
- * décroissants : passer d'un ciel urbain à un ciel sombre justifie une vraie
- * route, gratter quelques points depuis un excellent ciel n'en justifie pas.
- *   k = 2.2 (qualité < 40) · 1.6 (< 65) · 1.0 (< 80) · 0.6 (≥ 80)
- * Bonus palier : +15 min si le candidat fait sauter ≥ 2 rangs de ciel pour
- * atteindre au moins « ciel sombre » (rang 4) — voir la Voie lactée pour la
- * première fois vaut plus que la même différence en points.
- *
- * Un candidat vaut le déplacement si justified ≥ minutes estimées ET gain ≥ 8.
- * Si aucun candidat ne vaut le déplacement → décision STAY : la position
- * actuelle EST la recommandation (avec, à titre d'information, le meilleur
- * ciel atteignable si son fond de ciel est ≥ 2× plus sombre).
+ * STAY signifie « aucun déplacement identifié n'apporte assez de bénéfice » —
+ * pas « ton point exact est parfait » (l'atlas a une résolution d'environ
+ * 900 m ; l'éclairage direct local n'est pas mesuré).
  */
 
-/** Minutes de route estimées avant l'appel OSRM (~55 km/h + départ). */
+export const TRIP_VALUE_HEURISTICS = {
+  /** Minutes de route justifiées par point de qualité gagné, selon la qualité de départ. */
+  minutesPerPoint: [
+    { minQuality: 80, k: 0.6 },
+    { minQuality: 65, k: 1.0 },
+    { minQuality: 40, k: 1.6 },
+    { minQuality: 0, k: 2.2 },
+  ],
+  /** Bonus (min) si le déplacement fait sauter ≥ 2 rangs de ciel vers ≥ rang 4. */
+  rankJumpBonusMinutes: 15,
+  /** Gain minimal (points) pour envisager un déplacement lointain / local. */
+  minGainFar: 8,
+  minGainLocal: 5,
+  /** Trajet local : le ciel doit y être perceptiblement plus sombre (≈ ×1.45). */
+  minLocalMpsasDelta: 0.4,
+  /** Un trajet est « local » en dessous de ce seuil estimé. */
+  localTripMinutes: 22,
+  /** Estimation minutes = base + km × facteur (~55 km/h, calibré sur OSRM). */
+  tripEstimate: { baseMinutes: 5, minutesPerKm: 1.1 },
+  /** local_escape : au moins autant de minutes gagnées vs le compromis. */
+  escapeSavingMinutes: 15,
+  /**
+   * Coût perçu réduit des trajets courts : sortir de la ville fait partie de
+   * la sortie d'observation. Un trajet local vaut le coup dès que le gain
+   * mesuré est réel (≥ minGainLocal), sans exiger une marge complète.
+   */
+  localCostDiscount: 0.5,
+  /** best_sky : surcroît de noirceur minimal (mag/arcsec²) et tolérance de justification. */
+  bestSkyMinMpsasDelta: 0.25,
+  bestSkyJustifyTolerance: 0.6,
+  /** Carte info en mode STAY : surcroît de noirceur minimal (≈ ratio 2×). */
+  stayInfoMpsasDelta: 0.75,
+  /** Badge « ça vaut le trajet » : justification ≥ 1.4 × minutes. */
+  strongWorthFactor: 1.4,
+} as const;
+
+const H = TRIP_VALUE_HEURISTICS;
+
 function estimateMinutes(km: number): number {
-  return Math.round(5 + km * 1.1);
+  return Math.round(H.tripEstimate.baseMinutes + km * H.tripEstimate.minutesPerKm);
 }
 
 function coefficient(currentQuality: number): number {
-  if (currentQuality >= 80) return 0.6;
-  if (currentQuality >= 65) return 1.0;
-  if (currentQuality >= 40) return 1.6;
-  return 2.2;
+  for (const { minQuality, k } of H.minutesPerPoint) {
+    if (currentQuality >= minQuality) return k;
+  }
+  return H.minutesPerPoint[H.minutesPerPoint.length - 1].k;
 }
 
 interface Assessed {
@@ -51,18 +77,24 @@ interface Assessed {
   gain: number;
   estMinutes: number;
   justified: number;
-  /** Marge de justification : justified − estMinutes (> 0 = ça vaut le coup). */
+  /** Trajet court (≤ localTripMinutes) : coût perçu réduit. */
+  isLocal: boolean;
+  /** Marge de justification au coût perçu (> 0 = ça vaut le coup). */
   margin: number;
 }
 
 function assess(spot: SpotResult, current: SpotResult): Assessed {
   const gain = spot.scoring.quality - current.scoring.quality;
   const estMinutes = estimateMinutes(spot.distanceKm);
+  const isLocal = estMinutes <= H.localTripMinutes;
   const currentRank = skyRank(current.light.mpsas > 0 ? current.light : null);
   const candidateRank = skyRank(spot.light.mpsas > 0 ? spot.light : null);
   let justified = Math.max(0, gain) * coefficient(current.scoring.quality);
-  if (candidateRank >= 4 && candidateRank - currentRank >= 2) justified += 15;
-  return { spot, gain, estMinutes, justified, margin: justified - estMinutes };
+  if (candidateRank >= 4 && candidateRank - currentRank >= 2) {
+    justified += H.rankJumpBonusMinutes;
+  }
+  const perceivedCost = estMinutes * (isLocal ? H.localCostDiscount : 1);
+  return { spot, gain, estMinutes, justified, isLocal, margin: justified - perceivedCost };
 }
 
 function haversineKm(a: Coordinates, b: Coordinates): number {
@@ -104,14 +136,25 @@ export interface Selection {
 export function decide(candidates: SpotResult[], current: SpotResult): Selection {
   const front = paretoFront(candidates.map((spot) => assess(spot, current)));
   const worth = front
-    .filter((a) => a.gain >= 8 && a.margin >= 0)
+    .filter((a) => {
+      if (a.margin < 0) return false;
+      if (!a.isLocal) return a.gain >= H.minGainFar;
+      // Local : gain mesurable ET noirceur perceptiblement meilleure — on
+      // n'envoie pas quelqu'un à 10 min pour un ciel quasi identique.
+      return (
+        a.gain >= H.minGainLocal &&
+        (a.spot.light.mpsas <= 0 ||
+          current.light.mpsas <= 0 ||
+          a.spot.light.mpsas - current.light.mpsas >= H.minLocalMpsasDelta)
+      );
+    })
     .sort((a, b) => b.margin - a.margin);
 
   if (worth.length === 0) {
     // STAY. À titre d'information seulement : le meilleur ciel atteignable,
-    // si son fond de ciel est nettement plus sombre (≥ 2×, soit +0.75 mpsas).
+    // si son fond de ciel est nettement plus sombre.
     const darkest = [...front]
-      .filter((a) => a.spot.light.mpsas >= current.light.mpsas + 0.75)
+      .filter((a) => a.spot.light.mpsas >= current.light.mpsas + H.stayInfoMpsasDelta)
       .sort((a, b) => b.spot.light.mpsas - a.spot.light.mpsas)[0];
     return {
       decision: "stay",
@@ -123,24 +166,23 @@ export function decide(candidates: SpotResult[], current: SpotResult): Selection
   const balanced = worth[0];
   picks.push({ role: "balanced", assessed: balanced });
 
-  // Option proche : nettement moins de route (≥ 15 min) pour un gain réel.
-  const nearby = worth
+  // Sortie locale : nettement moins de route pour un gain réel.
+  const escape = worth
     .filter(
       (a) =>
         !samePlace(a.spot, balanced.spot) &&
-        a.estMinutes <= balanced.estMinutes - 15
+        a.estMinutes <= balanced.estMinutes - H.escapeSavingMinutes
     )
     .sort((a, b) => a.estMinutes - b.estMinutes)[0];
-  if (nearby) picks.push({ role: "nearby", assessed: nearby });
+  if (escape) picks.push({ role: "local_escape", assessed: escape });
 
-  // Meilleur ciel : nettement plus sombre que le compromis (≥ +0.25 mpsas),
-  // avec une tolérance de justification (on l'assume plus exigeant).
+  // Meilleur ciel : nettement plus sombre que le compromis, tolérance assumée.
   const bestSky = front
     .filter(
       (a) =>
-        a.spot.light.mpsas >= balanced.spot.light.mpsas + 0.25 &&
-        a.gain >= 8 &&
-        a.justified >= 0.6 * a.estMinutes &&
+        a.spot.light.mpsas >= balanced.spot.light.mpsas + H.bestSkyMinMpsasDelta &&
+        a.gain >= H.minGainFar &&
+        a.justified >= H.bestSkyJustifyTolerance * a.estMinutes &&
         picks.every((p) => !samePlace(p.assessed.spot, a.spot))
     )
     .sort((a, b) => b.spot.light.mpsas - a.spot.light.mpsas)[0];
@@ -199,8 +241,10 @@ export async function buildRecommendations(
       light,
       skyRank: skyRank(light.mpsas > 0 ? light : null),
       quality: spot.scoring.quality,
-      // Badge honnête : marge large = « ça vaut le trajet », sinon « gain net ».
-      worthiness: assessed.justified >= 1.4 * assessed.estMinutes ? "strong" : "fair",
+      worthiness: (assessed.justified >= H.strongWorthFactor * assessed.estMinutes
+        ? "strong"
+        : "fair") as Recommendation["worthiness"],
+      window: spot.window,
       improvementRatio: improvementRatio(
         light.mpsas > 0 ? light.mpsas : null,
         current.light.mpsas

@@ -1,4 +1,4 @@
-import type { Coordinates, NightWeather } from "@/types";
+import type { Coordinates, NightWeather, WeatherHour } from "@/types";
 
 /**
  * Météo : Open-Meteo (https://open-meteo.com), données de prévision horaires.
@@ -32,13 +32,19 @@ interface OpenMeteoLocation {
   };
 }
 
+export interface LocationNightWeather {
+  summary: NightWeather;
+  /** Heures locales de la fenêtre nocturne, avec nuages et précipitations. */
+  hours: WeatherHour[];
+}
+
 /**
  * Récupère la météo nocturne pour tous les points en une seule requête.
  * Retourne les résultats dans le même ordre que `points`.
  */
 export async function getNightWeather(
   points: Coordinates[]
-): Promise<NightWeather[]> {
+): Promise<LocationNightWeather[]> {
   const { start, end } = tonightWindow();
   const params = new URLSearchParams({
     latitude: points.map((p) => p.lat.toFixed(4)).join(","),
@@ -57,19 +63,23 @@ export async function getNightWeather(
 
   return locations.map((loc) => {
     const { time, cloud_cover, precipitation } = loc.hourly;
-    let cloudSum = 0;
-    let precipSum = 0;
-    let count = 0;
+    const hours: WeatherHour[] = [];
     for (let i = 0; i < time.length; i++) {
       if (time[i] >= start && time[i] <= end) {
-        cloudSum += cloud_cover[i] ?? 0;
-        precipSum += precipitation[i] ?? 0;
-        count++;
+        hours.push({
+          time: time[i],
+          cloudCover: cloud_cover[i] ?? 0,
+          precipitation: precipitation[i] ?? 0,
+        });
       }
     }
+    const cloudSum = hours.reduce((a, h) => a + h.cloudCover, 0);
     return {
-      meanCloudCover: count > 0 ? cloudSum / count : 100,
-      totalPrecipitation: precipSum,
+      summary: {
+        meanCloudCover: hours.length > 0 ? cloudSum / hours.length : 100,
+        totalPrecipitation: hours.reduce((a, h) => a + h.precipitation, 0),
+      },
+      hours,
     };
   });
 }

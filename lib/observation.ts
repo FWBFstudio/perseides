@@ -1,0 +1,131 @@
+import type { WeatherHour } from "@/types";
+
+/**
+ * Qualité d'observation horaire — le cœur du « où ET quand ».
+ *
+ * Modèle : le fond de ciel EFFECTIF d'une heure est l'addition physique des
+ * luminances (échelle mpsas logarithmique) :
+ *   L_total(h) = L_skyglow(site) + moonImpact(h) × L_lune_pleine_zénith
+ *   mpsas_eff(h) = −2.5 · log10(L_total)
+ * avec L(m) = 10^(−0.4·m) et un fond « pleine lune au zénith » ≈ 18.0 mpsas.
+ * Conséquence correcte : une pleine Lune haute écrase le contraste entre un
+ * ciel urbain et un ciel rural (le déplacement perd de la valeur) ; une Lune
+ * couchée n'a aucun effet. La valeur mpsas AFFICHÉE reste celle de l'atlas,
+ * jamais modifiée (voir la distinction dans l'UI).
+ *
+ *   quality(h) = 100 × (0.65 · lightScore(mpsas_eff) + 0.35 · météo(h))
+ *
+ * La « meilleure fenêtre » est la plage contiguë autour de la meilleure heure
+ * dont la qualité reste à ≤ 8 points du pic. La qualité de nuit d'un lieu est
+ * la moyenne de sa meilleure fenêtre : c'est elle qui alimente la décision de
+ * déplacement (on compare ce qui est réellement accessible cette nuit).
+ */
+
+export const OBSERVATION_WEIGHTS = {
+  skyBackground: 0.65,
+  weather: 0.35,
+} as const;
+
+/** Fond de ciel imposé par une pleine Lune au zénith (mpsas). */
+const MOON_FULL_ZENITH_MPSAS = 18.0;
+/** Bornes de normalisation du fond de ciel (identiques à scoring.ts). */
+const MPSAS_WORST = 17.5;
+const MPSAS_BEST = 22.0;
+/** mpsas supposé quand l'atlas n'a pas de donnée (ciel médiocre). */
+const MPSAS_FALLBACK = 19.0;
+/** Tolérance (points de qualité) pour étendre la fenêtre autour du pic. */
+const WINDOW_TOLERANCE = 8;
+/** Pénalité météo si pluie sur l'heure (> 0.1 mm). */
+const RAIN_PENALTY = 0.4;
+
+export interface ObservationWindow {
+  /** "HH:MM" locales. La fin est exclusive (fin de la dernière bonne heure). */
+  start: string;
+  end: string;
+  /** Qualité moyenne 0–100 sur la fenêtre. */
+  quality: number;
+  /** Couverture nuageuse moyenne (%) sur la fenêtre. */
+  meanCloudCover: number;
+  /** La fenêtre couvre-t-elle (presque) toute la nuit analysée ? */
+  wholeNight: boolean;
+}
+
+function clamp01(x: number): number {
+  return Math.min(1, Math.max(0, x));
+}
+
+function effectiveMpsas(siteMpsas: number, moonImpact: number): number {
+  const lSite = Math.pow(10, -0.4 * siteMpsas);
+  const lMoon = moonImpact * Math.pow(10, -0.4 * MOON_FULL_ZENITH_MPSAS);
+  return -2.5 * Math.log10(lSite + lMoon);
+}
+
+function hourQuality(
+  siteMpsas: number,
+  hour: WeatherHour,
+  moonImpact: number
+): number {
+  const eff = effectiveMpsas(siteMpsas, moonImpact);
+  const lightScore = clamp01((eff - MPSAS_WORST) / (MPSAS_BEST - MPSAS_WORST));
+  const weatherScore = clamp01(
+    1 - hour.cloudCover / 100 - (hour.precipitation > 0.1 ? RAIN_PENALTY : 0)
+  );
+  return (
+    100 *
+    (OBSERVATION_WEIGHTS.skyBackground * lightScore +
+      OBSERVATION_WEIGHTS.weather * weatherScore)
+  );
+}
+
+function hhmm(isoLocal: string): string {
+  return isoLocal.slice(11, 16);
+}
+
+function endOfHour(isoLocal: string): string {
+  const h = (parseInt(isoLocal.slice(11, 13), 10) + 1) % 24;
+  return `${String(h).padStart(2, "0")}:00`;
+}
+
+/**
+ * Calcule la meilleure fenêtre d'observation d'un lieu pour la nuit.
+ * `hours` et `moonImpacts` sont alignés (mêmes indices, heures locales).
+ */
+export function bestObservingWindow(
+  siteMpsas: number | null,
+  hours: WeatherHour[],
+  moonImpacts: number[]
+): ObservationWindow {
+  if (hours.length === 0) {
+    return { start: "22:00", end: "05:00", quality: 0, meanCloudCover: 100, wholeNight: true };
+  }
+  const mpsas = siteMpsas !== null && siteMpsas > 0 ? siteMpsas : MPSAS_FALLBACK;
+
+  const qualities = hours.map((hour, i) =>
+    hourQuality(mpsas, hour, moonImpacts[i] ?? 0)
+  );
+  let peak = 0;
+  for (let i = 1; i < qualities.length; i++) {
+    if (qualities[i] > qualities[peak]) peak = i;
+  }
+
+  let start = peak;
+  let end = peak;
+  while (start > 0 && qualities[start - 1] >= qualities[peak] - WINDOW_TOLERANCE) start--;
+  while (
+    end < qualities.length - 1 &&
+    qualities[end + 1] >= qualities[peak] - WINDOW_TOLERANCE
+  )
+    end++;
+
+  const slice = qualities.slice(start, end + 1);
+  const cloudSlice = hours.slice(start, end + 1);
+  return {
+    start: hhmm(hours[start].time),
+    end: endOfHour(hours[end].time),
+    quality: Math.round(slice.reduce((a, b) => a + b, 0) / slice.length),
+    meanCloudCover: Math.round(
+      cloudSlice.reduce((a, h) => a + h.cloudCover, 0) / cloudSlice.length
+    ),
+    wholeNight: end - start >= hours.length - 2,
+  };
+}

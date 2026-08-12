@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Destination, Recommendation, RecommendResponse } from "@/types";
+import type {
+  Destination,
+  MoonInfo,
+  Recommendation,
+  RecommendResponse,
+} from "@/types";
 import { STRINGS, type Lang, type Strings } from "@/lib/i18n";
 
 type Phase =
@@ -234,7 +239,55 @@ function Module({
   );
 }
 
-function BestCard({ reco, t }: { reco: Recommendation; t: Strings }) {
+/**
+ * Ligne Lune + créneau : discrète quand la Lune est sans conséquence,
+ * visible quand elle contraint la nuit (fenêtre réduite, coucher à attendre).
+ */
+function MoonAndWindow({
+  moon,
+  window,
+  t,
+}: {
+  moon: MoonInfo;
+  window: { start: string; end: string; wholeNight: boolean };
+  t: Strings;
+}) {
+  const showWindow = !window.wholeNight;
+  const showMoon = moon.level !== "none" || moon.optimal;
+  if (!showWindow && !showMoon) return null;
+  return (
+    <div className="mt-4 flex flex-col gap-1.5">
+      {showWindow && (
+        <p className="text-[0.8rem] tracking-[0.04em] text-accent">
+          {t.bestWindowLine(window.start, window.end)}
+        </p>
+      )}
+      {moon.level !== "none" ? (
+        <p className="text-[0.7rem] text-muted">
+          {t.moonLabel} · {t.moonPercent(Math.round(moon.illumination * 100))}
+          {moon.setLocal && ` · ${t.moonSetAt(moon.setLocal)}`}
+          {!moon.setLocal && moon.riseLocal && ` · ${t.moonRiseAt(moon.riseLocal)}`}
+        </p>
+      ) : (
+        moon.optimal && (
+          <p className="text-[0.7rem] text-muted/70">
+            {t.moonLabel} · {t.moonNew} · {t.moonOptimal}
+          </p>
+        )
+      )}
+    </div>
+  );
+}
+
+function BestCard({
+  reco,
+  moon,
+  t,
+}: {
+  reco: Recommendation;
+  moon: MoonInfo;
+  t: Strings;
+}) {
   const { destination } = reco;
   const name = destinationName(destination, t);
   const skyLabel = reco.skyRank >= 0 ? t.skyLabels[reco.skyRank] : t.skyUnknown;
@@ -299,6 +352,8 @@ function BestCard({ reco, t }: { reco: Recommendation; t: Strings }) {
         />
       </div>
 
+      <MoonAndWindow moon={moon} window={reco.window} t={t} />
+
       {destination.confidence === "area" && (
         <p className="mt-4 text-xs leading-relaxed text-muted/70">{t.areaHint}</p>
       )}
@@ -344,10 +399,18 @@ function AltCard({
         )}
       </h4>
       <p className="mt-1.5 text-[0.8rem] text-muted">
-        {skyLabel} · {t.cloudLabel(reco.weather.meanCloudCover)} ·{" "}
-        {reco.distanceKm} km
+        {skyLabel}
+        {reco.light.mpsas > 0 &&
+          ` · ${String(reco.light.mpsas).replace(".", ",")} mag/arcsec²`}{" "}
+        · {t.cloudLabel(reco.weather.meanCloudCover)} · {reco.distanceKm} km
         {reco.drivingMinutes !== null && ` · ≈ ${reco.drivingMinutes} min`}
       </p>
+      {reco.improvementRatio !== null && (
+        <p className="mt-1.5 text-[0.8rem] text-accent/90">
+          {t.darker(String(reco.improvementRatio).replace(".", ","))}{" "}
+          <span className="text-muted">{t.darkerSub}</span>
+        </p>
+      )}
       {note && (
         <p className="mt-2 text-xs leading-relaxed text-muted/70">{note}</p>
       )}
@@ -362,7 +425,7 @@ function AltCard({
 }
 
 function StayCard({ data, t }: { data: RecommendResponse; t: Strings }) {
-  const { current } = data;
+  const { current, moon } = data;
   const skyLabel =
     current.skyRank >= 0 ? t.skyLabels[current.skyRank] : t.skyUnknown;
 
@@ -402,6 +465,8 @@ function StayCard({ data, t }: { data: RecommendResponse; t: Strings }) {
           detail={t.cloudDetail(current.weather.meanCloudCover)}
         />
       </div>
+
+      <MoonAndWindow moon={moon} window={current.window} t={t} />
     </article>
   );
 }
@@ -430,7 +495,7 @@ function Results({
         </div>
       ) : best ? (
         <div className="text-reveal w-full [animation-delay:0.05s]">
-          <BestCard reco={best} t={t} />
+          <BestCard reco={best} moon={data.moon} t={t} />
         </div>
       ) : (
         <p className="text-reveal text-sm text-muted">{t.noRecommendation}</p>

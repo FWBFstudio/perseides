@@ -37,12 +37,20 @@ export interface Strings {
   cityNotFound: string;
   citySearchFailed: string;
   analysisFailed: string;
-  roleTitles: { balanced: string; nearby: string; best_sky: string };
+  roleTitles: { balanced: string; local_escape: string; best_sky: string };
   worthBadges: { strong: string; fair: string };
   stayTitle: string;
   stayBodyExcellent: string;
   stayBodyLimited: string;
   stayAltNote: string;
+  moonLabel: string;
+  moonNew: string;
+  moonFull: string;
+  moonOptimal: string;
+  moonPercent: (percent: number) => string;
+  moonSetAt: (time: string) => string;
+  moonRiseAt: (time: string) => string;
+  bestWindowLine: (start: string, end: string) => string;
   goThere: string;
   labelSky: string;
   labelWeather: string;
@@ -85,17 +93,25 @@ const fr: Strings = {
   analysisFailed: "L'analyse du ciel a échoué. Réessaie dans un instant.",
   roleTitles: {
     balanced: "Ton meilleur spot ce soir",
-    nearby: "Option proche",
+    local_escape: "Option proche",
     best_sky: "Ciel le plus sombre",
   },
   worthBadges: { strong: "Ça vaut le trajet", fair: "Gain net" },
-  stayTitle: "Tu es déjà au bon endroit",
+  stayTitle: "Ton secteur offre déjà de bonnes conditions",
   stayBodyExcellent:
-    "Ton ciel est très bon ce soir. Les spots analysés autour de toi n'apportent pas assez d'amélioration pour justifier le trajet.",
+    "Le ciel de ton secteur est déjà bon ce soir. Aucun déplacement analysé n'apporte assez de bénéfice pour être recommandé — trouve simplement un endroit dégagé, loin des éclairages directs.",
   stayBodyLimited:
     "Aucun spot autour de toi n'améliore assez les conditions pour justifier le trajet ce soir.",
   stayAltNote:
     "Seulement si tu veux le ciel le plus sombre — le déplacement n'est pas indispensable ce soir.",
+  moonLabel: "Lune",
+  moonNew: "Nouvelle Lune",
+  moonFull: "Pleine Lune",
+  moonOptimal: "Optimale",
+  moonPercent: (p) => `${p} % éclairée`,
+  moonSetAt: (time) => `Coucher ${time}`,
+  moonRiseAt: (time) => `Lever ${time}`,
+  bestWindowLine: (start, end) => `Meilleur créneau ${start}–${end}`,
   goThere: "Y aller",
   labelSky: "Qualité du ciel",
   labelWeather: "Météo",
@@ -164,17 +180,25 @@ const en: Strings = {
   analysisFailed: "Sky analysis failed. Please try again in a moment.",
   roleTitles: {
     balanced: "Your best spot tonight",
-    nearby: "Nearby option",
+    local_escape: "Nearby option",
     best_sky: "Darkest sky",
   },
   worthBadges: { strong: "Worth the drive", fair: "Clear improvement" },
-  stayTitle: "You're already in a great spot",
+  stayTitle: "Your area already has good conditions",
   stayBodyExcellent:
-    "Your sky is very good tonight. The spots around you don't improve conditions enough to justify the drive.",
+    "The sky in your area is already good tonight. No analyzed trip brings enough benefit to be recommended — just find an open spot away from direct lighting.",
   stayBodyLimited:
     "No spot around you improves conditions enough to justify the drive tonight.",
   stayAltNote:
     "Only if you want the darkest possible sky — the drive isn't necessary tonight.",
+  moonLabel: "Moon",
+  moonNew: "New Moon",
+  moonFull: "Full Moon",
+  moonOptimal: "Optimal",
+  moonPercent: (p) => `${p}% lit`,
+  moonSetAt: (time) => `Sets ${time}`,
+  moonRiseAt: (time) => `Rises ${time}`,
+  bestWindowLine: (start, end) => `Best window ${start}–${end}`,
   goThere: "Get directions",
   labelSky: "Sky quality",
   labelWeather: "Weather",
