@@ -55,6 +55,14 @@ export const HOW_IT_WORKS: Record<Lang, HowContent> = {
           "Cette noirceur se mesure en mag/arcsec². Plus la valeur est élevée, plus le ciel est sombre : environ 18 en centre-ville, au-delà de 21,5 loin de toute agglomération.",
       },
       {
+        title: "Deux lumières à ne pas confondre",
+        paragraphs: [
+          "Il y a la lumière du ciel, et la lumière autour de toi. Ce ne sont pas les mêmes, et Perseides ne les connaît pas aussi bien.",
+          "La première est le halo régional : la lumière des villes renvoyée vers le sol par l'atmosphère. Elle porte loin, jusqu'à des dizaines de kilomètres, ce qui explique qu'un tout petit village puisse avoir un ciel médiocre alors qu'il n'a presque pas d'éclairage public. C'est cette lumière-là que Perseides estime, et c'est elle que déplacer permet de fuir.",
+          "La seconde est celle qui te frappe directement : un lampadaire, une façade, une enseigne. Elle ne change pas la couleur du ciel, mais elle empêche tes yeux de s'adapter, et l'adaptation demande vingt à trente minutes. Perseides ne la voit pas : elle se joue à quelques mètres, sous la résolution de nos données. C'est à toi de t'en éloigner sur place.",
+        ],
+      },
+      {
         title: "La météo",
         paragraphs: [
           "Le plus beau ciel du monde ne sert à rien s'il est couvert. Perseides regarde donc la nuit qui vient heure par heure : couverture nuageuse et précipitations.",
@@ -178,6 +186,14 @@ export const HOW_IT_WORKS: Record<Lang, HowContent> = {
         ],
         aside:
           "This darkness is measured in mag/arcsec². The higher the value, the darker the sky: around 18 in a city centre, above 21.5 far from any town.",
+      },
+      {
+        title: "Two kinds of light, easily confused",
+        paragraphs: [
+          "There is the light of the sky, and there is the light around you. They are not the same, and Perseides does not know them equally well.",
+          "The first is regional glow: town light scattered back down by the atmosphere. It carries a long way, tens of kilometres, which is why a tiny village can still have a mediocre sky even with almost no street lighting of its own. That glow is what Perseides estimates, and it is what driving away actually escapes.",
+          "The second is the light that hits you directly: a streetlight, a lit wall, a sign. It does not change the colour of the sky, but it stops your eyes adapting, and adapting takes twenty to thirty minutes. Perseides cannot see it: it plays out over a few metres, below the resolution of our data. Getting away from it is up to you, on the spot.",
+        ],
       },
       {
         title: "The weather",

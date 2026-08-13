@@ -45,6 +45,14 @@ export interface Strings {
   stayLimitedBody: string;
   howItWorksLink: string;
   howItWorksShort: string;
+  /**
+   * Nuance affichée quand le trajet recommandé demande un vrai effort :
+   * ce qu'un meilleur emplacement immédiat apporte, et ce que seul le
+   * déplacement peut aller chercher. Voir components/SpotFinder.tsx.
+   */
+  localCheckTitle: string;
+  localCheckAction: string;
+  localCheckWhy: string;
   moreOptions: string;
   moreOptionsHint: string;
   gainTitle: string;
@@ -175,6 +183,11 @@ const fr: Strings = {
   stayLimitedBody: "Les conditions sont limitées cette nuit, et aucun déplacement analysé ne les améliore assez pour valoir le trajet.",
   howItWorksLink: "Comment Perseides choisit ce lieu ?",
   howItWorksShort: "Comment ça marche",
+  localCheckTitle: "Avant de faire la route",
+  localCheckAction:
+    "Cherche d'abord un endroit dégagé, sans lampadaire visible : c'est ce qui laisse tes yeux s'adapter à l'obscurité.",
+  localCheckWhy:
+    "Le halo des villes voisines, lui, porte à des dizaines de kilomètres. Seul le trajet le laisse derrière.",
   moreOptions: "Autres options",
   moreOptionsHint: "Facultatif. La recommandation ci-dessus suffit.",
   gainTitle: "Ce que tu gagnes",
@@ -347,6 +360,11 @@ const en: Strings = {
   stayLimitedBody: "Conditions are limited tonight, and no analyzed trip improves them enough to be worth it.",
   howItWorksLink: "How does Perseides choose this place?",
   howItWorksShort: "How it works",
+  localCheckTitle: "Before driving out",
+  localCheckAction:
+    "First find an open spot with no streetlight in view: that is what lets your eyes adapt to the dark.",
+  localCheckWhy:
+    "The glow from nearby towns, though, carries for tens of kilometres. Only the drive leaves it behind.",
   moreOptions: "Other options",
   moreOptionsHint: "Optional. The recommendation above is enough.",
   gainTitle: "What you gain",

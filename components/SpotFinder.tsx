@@ -92,14 +92,13 @@ const LOCAL_TRIP_MAX_MIN = 25;
 /** Au-delà, ce n'est plus une alternative mais un catalogue. */
 const MAX_ALTERNATIVES = 3;
 
-function decisionKicker(
-  reco: Recommendation,
-  t: Strings
-): string {
+function isLongTrip(reco: Recommendation): boolean {
   const minutes = reco.drivingMinutes ?? Math.round(reco.distanceKm * 1.1 + 5);
-  return minutes <= LOCAL_TRIP_MAX_MIN
-    ? t.decisionBestChoice
-    : t.decisionWorthTrip;
+  return minutes > LOCAL_TRIP_MAX_MIN;
+}
+
+function decisionKicker(reco: Recommendation, t: Strings): string {
+  return isLongTrip(reco) ? t.decisionWorthTrip : t.decisionBestChoice;
 }
 
 /** Messages d'analyse qui se succèdent calmement (2,4 s), sans boucler. */
@@ -504,6 +503,25 @@ function BestCard({
       >
         {t.goThere}
       </a>
+
+      {/* Ce que Perseides sait du ciel régional, il ne le sait pas de ce qu'il
+          y a autour de toi : un lampadaire dans le champ de vision empêche les
+          yeux de s'adapter, et rien dans nos données ne le voit. La nuance
+          n'apparaît que si le trajet demande un vrai effort, et vient après
+          l'action pour ne pas la freiner. */}
+      {isLongTrip(reco) && (
+        <div className="mt-6 border-t border-white/8 pt-4">
+          <p className="text-[0.58rem] tracking-[0.16em] text-muted/80 uppercase">
+            {t.localCheckTitle}
+          </p>
+          <p className="mt-2 text-[0.8rem] leading-relaxed text-muted">
+            {t.localCheckAction}
+          </p>
+          <p className="mt-2 text-[0.8rem] leading-relaxed text-muted">
+            {t.localCheckWhy}
+          </p>
+        </div>
+      )}
     </article>
   );
 }
