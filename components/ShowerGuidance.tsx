@@ -99,10 +99,17 @@ function RadiantDial({
  * toute la nuit. C'est la géométrie de la pluie qui évolue.
  */
 function situation(shower: Guidance, t: Strings): string {
-  if (shower.isNow) {
-    return shower.improvement === "none"
-      ? t.windowUntil(shower.window.end)
-      : t.windowNow;
+  switch (shower.phase) {
+    case "during":
+      return t.windowNow;
+    case "afterPeak":
+      // Le meilleur moment est passé, mais la nuit reste bonne : inutile de
+      // parler du pic au futur.
+      return t.windowUntil(shower.window.end);
+    case "after":
+      return t.windowPassed;
+    default:
+      break;
   }
   switch (shower.improvement) {
     case "radiant":

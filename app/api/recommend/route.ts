@@ -6,6 +6,8 @@ import {
 } from "@/lib/providers/light-pollution";
 import {
   getNightWeather,
+  localHour,
+  nightMinutes,
   tonightWindow,
   WEATHER_SOURCE,
 } from "@/lib/providers/weather";
@@ -21,7 +23,8 @@ import {
 import { skyRank } from "@/lib/sky-quality";
 import { auditCandidates, buildRecommendations, decide } from "@/lib/recommend";
 import { getRouteAccess, isReachable } from "@/lib/providers/routing";
-import type { RecommendResponse, SpotResult } from "@/types";
+import type {
+  ShowerGuidance, RecommendResponse, SpotResult } from "@/types";
 
 export const runtime = "nodejs";
 
@@ -162,15 +165,27 @@ export async function POST(request: Request) {
     minute: "2-digit",
     hour12: false,
   }).format(new Date());
-  const inWindow = (() => {
-    const toMin = (v: string) => {
-      const [h, m] = v.split(":").map(Number);
-      // La nuit franchit minuit : on ramène les heures du matin après 24h.
-      return (h < 12 ? h + 24 : h) * 60 + m;
-    };
-    const n = toMin(nowLocal);
-    return n >= toMin(currentWindow.start) && n <= toMin(currentWindow.end);
-  })();
+  // Position de l'utilisateur dans la nuit décrite. Les heures du matin sont
+  // ramenées après 24 h pour rester comparables à celles du soir.
+  const toMin = (v: string) => {
+    const [h, m] = v.split(":").map(Number);
+    return (h < 12 ? h + 24 : h) * 60 + m;
+  };
+  const nowMin = nightMinutes(
+    localHour(zone.timeZone),
+    Number(nowLocal.slice(3, 5))
+  );
+  const inWindow =
+    nowMin !== null &&
+    nowMin >= toMin(currentWindow.start) &&
+    nowMin <= toMin(currentWindow.end);
+  const nightPhase: ShowerGuidance["phase"] = !inWindow
+    ? nowMin === null || nowMin < toMin(currentWindow.start)
+      ? "before"
+      : "after"
+    : nowMin >= toMin(currentWindow.peak)
+      ? "afterPeak"
+      : "during";
 
   const response: RecommendResponse = {
     decision: selection.decision,
@@ -188,6 +203,7 @@ export async function POST(request: Request) {
       radiantCardinal: peakRadiant?.cardinal ?? "NE",
       belowHorizon: radiantByHour.every((r) => r.belowHorizon),
       isNow: inWindow,
+      phase: nightPhase,
     },
     moon: {
       illumination: moon.illumination,

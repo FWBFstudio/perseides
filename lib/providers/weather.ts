@@ -11,10 +11,40 @@ export const WEATHER_SOURCE = "Open-Meteo (prévisions horaires)";
 const API = "https://api.open-meteo.com/v1/forecast";
 
 /** Bornes de la nuit observée, en heures locales du lieu analysé. */
-const NIGHT_START_HOUR = 22;
-const NIGHT_END_HOUR = 5;
+export const NIGHT_START_HOUR = 22;
+export const NIGHT_END_HOUR = 5;
 
-/** Fenêtre nocturne dans un fuseau donné : de 22 h ce soir à 5 h demain. */
+/**
+ * Position d'un instant dans la nuit d'observation, en minutes depuis minuit
+ * la veille : le soir compte de 1320 à 1439, le matin de 1440 à 1740.
+ * Renvoie `null` en pleine journée, quand la nuit décrite est celle qui vient.
+ */
+export function nightMinutes(hour: number, minute: number): number | null {
+  if (hour > NIGHT_END_HOUR && hour < NIGHT_START_HOUR) return null;
+  return (hour >= NIGHT_START_HOUR ? hour : hour + 24) * 60 + minute;
+}
+
+/** Heure locale entière dans un fuseau donné, de 0 à 23. */
+export function localHour(timeZone: string, now = new Date()): number {
+  return parseInt(
+    new Intl.DateTimeFormat("fr-FR", {
+      timeZone,
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(now),
+    10
+  );
+}
+
+/**
+ * NUIT D'OBSERVATION. Une nuit va de 22 h à 5 h le lendemain : elle traverse
+ * minuit, et la date civile ne suffit donc pas à l'identifier.
+ *
+ * Tant que l'heure locale n'a pas dépassé la fin de cette plage, l'utilisateur
+ * est encore dans la nuit commencée la veille. Quelqu'un qui consulte à 3 h du
+ * matin est en train d'observer : lui décrire la nuit suivante n'aurait pas de
+ * sens. La frontière est donc la fin de la fenêtre analysée, pas minuit.
+ */
 export function tonightWindow(
   timeZone: string,
   now = new Date()
@@ -25,11 +55,15 @@ export function tonightWindow(
     month: "2-digit",
     day: "2-digit",
   });
-  const today = fmt.format(now);
-  const tomorrow = fmt.format(new Date(now.getTime() + 24 * 3600 * 1000));
+  // Après minuit et avant la fin de la nuit, la soirée de référence est hier.
+  const encoreDansLaNuit = localHour(timeZone, now) <= NIGHT_END_HOUR;
+  const soir = new Date(
+    now.getTime() - (encoreDansLaNuit ? 24 * 3600 * 1000 : 0)
+  );
+  const matin = new Date(soir.getTime() + 24 * 3600 * 1000);
   return {
-    start: `${today}T${String(NIGHT_START_HOUR).padStart(2, "0")}:00`,
-    end: `${tomorrow}T${String(NIGHT_END_HOUR).padStart(2, "0")}:00`,
+    start: `${fmt.format(soir)}T${String(NIGHT_START_HOUR).padStart(2, "0")}:00`,
+    end: `${fmt.format(matin)}T${String(NIGHT_END_HOUR).padStart(2, "0")}:00`,
   };
 }
 

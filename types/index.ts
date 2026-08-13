@@ -141,6 +141,11 @@ export interface ShowerGuidance {
    * jamais une direction de visée (voir lib/astro/radiant.ts).
    */
   radiantCardinal: string;
+  /**
+   * Position de l'utilisateur dans la nuit d'observation en cours : avant la
+   * fenêtre, dedans avant le pic, dedans après le pic, ou après la fenêtre.
+   */
+  phase: "before" | "during" | "afterPeak" | "after";
   /** Le radiant reste-t-il sous l'horizon sur toute la fenêtre ? */
   belowHorizon: boolean;
   /** Le créneau est-il déjà commencé au moment de la requête ? */

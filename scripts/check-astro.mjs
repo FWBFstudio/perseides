@@ -263,16 +263,82 @@ await check("une heure locale se convertit selon le décalage du lieu", async ()
 
 await check("une fenêtre nocturne est calculée dans le fuseau demandé", async () => {
   const { tonightWindow } = await import("../lib/providers/weather.ts");
-  // Un même instant donne des dates locales différentes selon le fuseau.
+  // Un même instant donne des heures locales très différentes selon le fuseau,
+  // et donc des nuits d'observation différentes.
   const instant = new Date("2026-08-13T23:30:00Z");
+  // Paris : 1 h 30 du matin le 14, donc encore la nuit du 13 au 14.
   const paris = tonightWindow("Europe/Paris", instant);
+  assert.equal(paris.start, "2026-08-13T22:00");
+  // Tokyo : 8 h 30 du matin le 14, la nuit d'observation visée est la suivante.
   const tokyo = tonightWindow("Asia/Tokyo", instant);
-  assert.equal(paris.start, "2026-08-14T22:00");
   assert.equal(tokyo.start, "2026-08-14T22:00");
+  // New York : 19 h 30 le 13, la soirée commence.
   const newYork = tonightWindow("America/New_York", instant);
-  assert.equal(newYork.start, "2026-08-13T22:00", "New York est encore la veille");
+  assert.equal(newYork.start, "2026-08-13T22:00");
   for (const w of [paris, tokyo, newYork]) {
     assert.ok(w.end.endsWith("T05:00"), "la nuit se termine à 5 h locales");
+  }
+});
+
+
+console.log("\nContinuité de la nuit d'observation");
+
+await check("une nuit reste la même de part et d'autre de minuit", async () => {
+  // Régression corrigée au Sprint 8.3 : consulté à 3 h du matin, le moteur
+  // décrivait la nuit SUIVANTE alors que l'utilisateur était en train
+  // d'observer. Ce test échoue si ce comportement revient.
+  const { tonightWindow } = await import("../lib/providers/weather.ts");
+  const memeNuit = [
+    ["12 août 21:00", "2026-08-12T19:00:00Z"],
+    ["12 août 23:30", "2026-08-12T21:30:00Z"],
+    ["13 août 00:30", "2026-08-12T22:30:00Z"],
+    ["13 août 03:00", "2026-08-13T01:00:00Z"],
+    ["13 août 05:00", "2026-08-13T03:00:00Z"],
+  ];
+  for (const [nom, iso] of memeNuit) {
+    const w = tonightWindow("Europe/Paris", new Date(iso));
+    assert.equal(w.start, "2026-08-12T22:00", `${nom} doit rester sur la nuit du 12`);
+    assert.equal(w.end, "2026-08-13T05:00", `${nom} doit finir le 13 au matin`);
+  }
+});
+
+await check("la nuit bascule une fois le matin venu", async () => {
+  const { tonightWindow } = await import("../lib/providers/weather.ts");
+  for (const [nom, iso] of [
+    ["13 août 06:00", "2026-08-13T04:00:00Z"],
+    ["13 août 08:00", "2026-08-13T06:00:00Z"],
+    ["13 août 14:00", "2026-08-13T12:00:00Z"],
+  ]) {
+    const w = tonightWindow("Europe/Paris", new Date(iso));
+    assert.equal(w.start, "2026-08-13T22:00", `${nom} doit viser la nuit suivante`);
+  }
+});
+
+await check("la bascule suit le fuseau du lieu, pas celui du serveur", async () => {
+  const { tonightWindow, localHour } = await import("../lib/providers/weather.ts");
+  // Un même instant : 3 h du matin à Paris, mais 21 h la veille à New York.
+  const instant = new Date("2026-08-13T01:00:00Z");
+  assert.equal(localHour("Europe/Paris", instant), 3);
+  assert.equal(localHour("America/New_York", instant), 21);
+  assert.equal(tonightWindow("Europe/Paris", instant).start, "2026-08-12T22:00");
+  assert.equal(tonightWindow("America/New_York", instant).start, "2026-08-12T22:00");
+  // À Tokyo il est déjà 10 h du matin : la nuit visée est celle qui vient.
+  assert.equal(localHour("Asia/Tokyo", instant), 10);
+  assert.equal(tonightWindow("Asia/Tokyo", instant).start, "2026-08-13T22:00");
+});
+
+
+await check("la position dans la nuit place correctement soir, matin et journée", async () => {
+  const { nightMinutes } = await import("../lib/providers/weather.ts");
+  // Le soir précède le matin, qui suit minuit sans discontinuité.
+  assert.equal(nightMinutes(22, 0), 22 * 60);
+  assert.equal(nightMinutes(23, 30), 23 * 60 + 30);
+  assert.ok(nightMinutes(0, 30) > nightMinutes(23, 30), "minuit suit 23 h 30");
+  assert.ok(nightMinutes(3, 0) > nightMinutes(0, 30), "3 h suit minuit");
+  assert.equal(nightMinutes(5, 0), 29 * 60);
+  // En journée, la nuit décrite est celle qui vient : aucune position.
+  for (const h of [6, 9, 14, 18, 21]) {
+    assert.equal(nightMinutes(h, 0), null, `${h} h est en journée`);
   }
 });
 
