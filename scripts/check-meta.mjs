@@ -94,6 +94,48 @@ await check("l'image de partage ne porte aucun mot daté", async () => {
   assert.ok(textes.length >= 2, "les textes de l'image n'ont pas été trouvés");
 });
 
+await check("aucune page ne réécrit ses blocs de partage à la main", async () => {
+  // Next.js REMPLACE openGraph et twitter quand une page les redéclare : une
+  // page qui ne fournissait que sa description perdait og:type, og:locale et
+  // twitter:card, qui retombait de la grande image à la vignette. Le défaut
+  // est invisible sur la page elle-même, et ne se voit qu'au partage.
+  const { readdir, readFile } = await import("node:fs/promises");
+  const racine = new URL("../app/", import.meta.url);
+  const fichiers = await readdir(racine, { recursive: true });
+  for (const nom of fichiers) {
+    if (!/\.tsx$/.test(String(nom))) continue;
+    const source = await readFile(new URL(String(nom), racine), "utf8");
+    if (!source.includes("openGraph") && !source.includes("twitter:")) continue;
+    for (const [bloc, aide] of [
+      ["openGraph:", "openGraphFor"],
+      ["twitter:", "twitterFor"],
+    ]) {
+      if (!source.includes(bloc)) continue;
+      assert.ok(
+        source.includes(aide),
+        `app/${nom} déclare ${bloc} sans passer par ${aide}()`
+      );
+    }
+  }
+});
+
+await check("les blocs de partage restent complets", async () => {
+  const { openGraphFor, twitterFor } = await import("../lib/site.ts");
+  const og = openGraphFor({
+    title: "T",
+    description: "D",
+    url: "/",
+    lang: "fr",
+  });
+  for (const clef of ["type", "siteName", "title", "description", "url", "locale"]) {
+    assert.ok(og[clef], `openGraph sans ${clef}`);
+  }
+  assert.equal(og.locale, "fr_FR");
+  assert.equal(openGraphFor({ title: "T", description: "D", url: "/", lang: "en" }).locale, "en_US");
+  // La grande image est ce qui distingue un partage soigné d'une vignette.
+  assert.equal(twitterFor({ title: "T", description: "D" }).card, "summary_large_image");
+});
+
 console.log("\nSurfaces de développement");
 
 await check("la production ignore les paramètres de forçage", async () => {

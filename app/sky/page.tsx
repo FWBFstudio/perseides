@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import WishingSky from "@/components/wishes/WishingSky";
 import { pickLang } from "@/lib/i18n";
 import { debugSurfacesEnabled } from "@/lib/debug";
+import { openGraphFor, twitterFor } from "@/lib/site";
 
 const TITLE = "The Wishing Sky · Perseides";
 const DESCRIPTIONS = {
@@ -17,8 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: TITLE,
     description,
     alternates: { canonical: "/sky" },
-    openGraph: { title: TITLE, description, url: "/sky" },
-    twitter: { card: "summary_large_image", title: TITLE, description },
+    openGraph: openGraphFor({ title: TITLE, description, url: "/sky", lang }),
+    twitter: twitterFor({ title: TITLE, description }),
   };
 }
 

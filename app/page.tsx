@@ -5,6 +5,7 @@ import WishActions from "@/components/wishes/WishActions";
 import Footer from "@/components/Footer";
 import { pickLang, STRINGS } from "@/lib/i18n";
 import { debugSurfacesEnabled } from "@/lib/debug";
+import { openGraphFor, SITE_NAME, twitterFor } from "@/lib/site";
 import { CURRENT_SHOWER } from "@/lib/events/showers";
 import type { ShowerPhase } from "@/lib/events/phase";
 import { formatDay, formatNight, showerStatus } from "@/lib/events/phase";
@@ -72,8 +73,8 @@ export async function generateMetadata({
   const description = STRINGS[lang].eventMeta[phase];
   return {
     description,
-    openGraph: { description },
-    twitter: { description },
+    openGraph: openGraphFor({ title: SITE_NAME, description, url: "/", lang }),
+    twitter: twitterFor({ title: SITE_NAME, description }),
   };
 }
 
