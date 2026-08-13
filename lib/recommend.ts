@@ -143,6 +143,46 @@ function paretoFront(assessed: Assessed[]): Assessed[] {
   );
 }
 
+
+/**
+ * AUDIT UNIQUEMENT. Expose l'évaluation de chaque candidat telle que `decide()`
+ * la calcule, sans rien changer au comportement : mêmes `assess` et
+ * `paretoFront`, simplement rendus observables. Sert au mode diagnostic pour
+ * reconstruire les fronts de Pareto et le rendement marginal du trajet.
+ */
+export function auditCandidates(
+  candidates: SpotResult[],
+  current: SpotResult
+): {
+  lat: number;
+  lon: number;
+  quality: number;
+  mpsas: number;
+  distanceKm: number;
+  gain: number;
+  estMinutes: number;
+  justified: number;
+  margin: number;
+  isLocal: boolean;
+  onParetoFront: boolean;
+}[] {
+  const assessed = candidates.map((spot) => assess(spot, current));
+  const front = new Set(paretoFront(assessed));
+  return assessed.map((a) => ({
+    lat: a.spot.lat,
+    lon: a.spot.lon,
+    quality: a.spot.scoring.quality,
+    mpsas: a.spot.light.mpsas,
+    distanceKm: Math.round(haversineKm(current, a.spot)),
+    gain: +a.gain.toFixed(1),
+    estMinutes: a.estMinutes,
+    justified: +a.justified.toFixed(2),
+    margin: +a.margin.toFixed(2),
+    isLocal: a.isLocal,
+    onParetoFront: front.has(a),
+  }));
+}
+
 export interface Selection {
   decision: Decision;
   picks: { role: RecommendationRole; assessed: Assessed }[];

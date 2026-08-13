@@ -15,7 +15,7 @@ import { radiantState } from "@/lib/astro/radiant";
 import { lightScoreOf } from "@/lib/scoring";
 import { bestObservingWindow } from "@/lib/observation";
 import { skyRank } from "@/lib/sky-quality";
-import { buildRecommendations, decide } from "@/lib/recommend";
+import { auditCandidates, buildRecommendations, decide } from "@/lib/recommend";
 import { getRouteAccess, isReachable } from "@/lib/providers/routing";
 import type { RecommendResponse, SpotResult } from "@/types";
 
@@ -242,6 +242,10 @@ export async function POST(request: Request) {
           justified: +assessed.justified.toFixed(1),
           margin: +assessed.margin.toFixed(1),
         })),
+        // Tous les candidats accessibles, tels que le moteur les a évalués.
+        // Identité par coordonnées : les noms de lieux dépendent d'Overpass et
+        // ne sont pas stables d'une analyse à l'autre.
+        candidatesDetail: auditCandidates(reachable, current),
         // Une destination absente d'ici alors que son rôle est dans `picks`
         // signale un repli : POI non résolu, ou lieu écarté après coup.
         resolved: recommendations.map((r) => ({
