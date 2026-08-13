@@ -50,6 +50,14 @@ const TRANSLATION_COLUMNS = [
 
 let translationColumnsExist: boolean | null = null;
 
+/**
+ * Faux une fois qu'un appel a prouvé que les colonnes manquent. Sert à ne pas
+ * dépenser du quota DeepL pour une traduction que la base rejettera.
+ */
+export function translationColumnsAvailable(): boolean {
+  return translationColumnsExist !== false;
+}
+
 async function missingTranslationColumns(res: Response): Promise<boolean> {
   if (res.status !== 400) return false;
   const body = await res.clone().text();

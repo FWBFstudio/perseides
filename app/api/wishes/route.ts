@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { pickLang } from "@/lib/i18n";
 import { moderateWish, sanitizeWish } from "@/lib/wishes/moderation";
-import { insertWish, listApprovedWishes } from "@/lib/wishes/store";
+import {
+  insertWish,
+  listApprovedWishes,
+  translationColumnsAvailable,
+} from "@/lib/wishes/store";
 import { translateWish, translationFor } from "@/lib/wishes/translate";
 
 export const runtime = "nodejs";
@@ -129,7 +133,11 @@ export async function POST(request: Request) {
   // ouvrirait la modification de n'importe quel vœu. Un vœu n'est donc jamais
   // visible sans ses traductions. En cas d'échec de DeepL, l'insertion se fait
   // sans elles : le vœu part toujours.
-  const translation = await translateWish(text);
+  // Inutile de traduire si la base ne sait pas encore stocker le résultat :
+  // le quota DeepL serait dépensé pour rien.
+  const translation = translationColumnsAvailable()
+    ? await translateWish(text)
+    : { sourceLang: null, translationFr: null, translationEn: null, status: "failed" as const };
 
   const stored = await insertWish({
     text,
