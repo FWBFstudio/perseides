@@ -619,7 +619,7 @@ function AltCard({
       )}
       <a
         href={navigationUrl(destination, name)}
-        className="pressable mt-2 inline-block rounded-full py-1.5 text-[0.8rem] tracking-[0.04em] text-accent/90 hover:text-accent"
+        className="pressable mt-1 inline-block rounded-full py-3.5 text-[0.8rem] tracking-[0.04em] text-accent/90 hover:text-accent"
       >
         {t.goThere} →
       </a>
@@ -699,11 +699,51 @@ function AnalysisEvidence({
       <p className="mt-2 text-[0.8rem] leading-relaxed text-muted">
         {t.aroundYouCompared}
       </p>
-      {evidence && evidence.drivingMinutes !== null && (
-        <p className="mt-2 text-[0.8rem] leading-relaxed text-muted">
-          {t.darkerFound(evidence.quality, evidence.drivingMinutes)}{" "}
-          {t.darkerNotWorth}
-        </p>
+      {evidence && (
+        <div className="mt-4">
+          <p className="text-[0.58rem] tracking-[0.16em] text-muted/80 uppercase">
+            {t.darkestFoundLabel}
+          </p>
+          <p className="mt-1 text-[0.95rem] leading-snug text-foreground">
+            {destinationName(evidence.destination, t)}
+            {evidence.destination.confidence === "poi" &&
+              evidence.destination.town && (
+                <span className="text-muted">
+                  {" "}
+                  · {t.nearTown(evidence.destination.town)}
+                </span>
+              )}
+          </p>
+          {evidence.drivingMinutes !== null && (
+            <p className="mt-1 text-[0.8rem] text-muted tabular-nums">
+              {t.darkestFigures(
+                evidence.quality,
+                evidence.distanceKm,
+                evidence.drivingMinutes
+              )}
+            </p>
+          )}
+          {evidence.improvementRatio !== null && (
+            <p className="mt-1 text-[0.8rem] text-muted">
+              {t.proofDarker(formatRatio(evidence.improvementRatio))}
+            </p>
+          )}
+          <p className="mt-2 text-[0.8rem] leading-relaxed text-muted">
+            {t.darkerNotWorth}
+          </p>
+          {/* Le moteur conseille, l'utilisateur décide : le lieu trouvé reste
+              consultable. Lien discret, jamais un bouton plein, pour ne pas
+              contredire la phrase qui précède. */}
+          <a
+            href={navigationUrl(
+              evidence.destination,
+              destinationName(evidence.destination, t)
+            )}
+            className="pressable mt-1 inline-block rounded-full py-3.5 text-[0.8rem] tracking-[0.04em] text-accent/90 hover:text-accent"
+          >
+            {t.seePlace} →
+          </a>
+        </div>
       )}
     </section>
   );

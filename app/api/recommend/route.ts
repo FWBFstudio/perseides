@@ -25,10 +25,12 @@ export const runtime = "nodejs";
  * Calcule la recommandation d'observation pour une position.
  * La position n'est ni stockée ni journalisée : elle ne sert qu'au calcul.
  * `moonDate` (debug uniquement) : simule la Lune d'une autre nuit
- * ("YYYY-MM-DD") sans changer la météo — sert aux tests de nuits lunaires.
+ * ("YYYY-MM-DD") sans changer la météo, pour les tests de nuits lunaires.
+ * `debug: true` : joint un bloc de diagnostic à la réponse, pour comparer
+ * deux analyses censées être identiques. Jamais renvoyé sans cette demande.
  */
 export async function POST(request: Request) {
-  let body: { lat?: number; lon?: number; moonDate?: string };
+  let body: { lat?: number; lon?: number; moonDate?: string; debug?: boolean };
   try {
     body = await request.json();
   } catch {
@@ -196,6 +198,68 @@ export async function POST(request: Request) {
       places: "OpenStreetMap (Overpass, Nominatim)",
     },
   };
+
+  // MODE DIAGNOSTIC. Sur demande explicite seulement (`debug: true` dans le
+  // corps), pour comparer deux analyses qui devraient être identiques. Rien
+  // n'est ajouté à la réponse normale, et aucune clé ni secret n'y figure.
+  if (body.debug === true) {
+    const accessible = routeAccess.access.filter((a, i) => i > 0 && isReachable(a));
+    return NextResponse.json({
+      ...response,
+      debug: {
+        build: {
+          commit: process.env.VERCEL_GIT_COMMIT_SHA ?? "local",
+          env: process.env.VERCEL_ENV ?? "development",
+          region: process.env.VERCEL_REGION ?? "local",
+        },
+        input: { lat, lon, moonDate: body.moonDate ?? null },
+        analyzedAt: new Date().toISOString(),
+        timezone: "Europe/Paris",
+        shower: CURRENT_SHOWER.id,
+        candidates: {
+          generated: candidates.length,
+          evaluated: results.length,
+          reachable: accessible.length + 1,
+          filteredOut: candidates.length - 1 - accessible.length,
+          routeAccessReliable: routeAccess.reliable,
+        },
+        current: {
+          lat: current.lat,
+          lon: current.lon,
+          mpsas: current.light.mpsas,
+          quality: current.scoring.quality,
+          meanCloudCover: current.weather.meanCloudCover,
+          window: current.window,
+        },
+        moon: { illumination: moon.illumination, level: moon.level },
+        picks: selection.picks.map(({ role, assessed }) => ({
+          role,
+          zone: { lat: assessed.spot.lat, lon: assessed.spot.lon },
+          zoneMpsas: assessed.spot.light.mpsas,
+          quality: assessed.spot.scoring.quality,
+          gain: +(assessed.spot.scoring.quality - current.scoring.quality).toFixed(1),
+          estMinutes: assessed.estMinutes,
+          justified: +assessed.justified.toFixed(1),
+          margin: +assessed.margin.toFixed(1),
+        })),
+        // Une destination absente d'ici alors que son rôle est dans `picks`
+        // signale un repli : POI non résolu, ou lieu écarté après coup.
+        resolved: recommendations.map((r) => ({
+          role: r.role,
+          lat: r.destination.lat,
+          lon: r.destination.lon,
+          name: r.destination.name,
+          town: r.destination.town,
+          confidence: r.destination.confidence,
+          kind: r.destination.kind,
+          quality: r.quality,
+          mpsas: r.light.mpsas,
+          distanceKm: r.distanceKm,
+          drivingMinutes: r.drivingMinutes,
+        })),
+      },
+    });
+  }
 
   return NextResponse.json(response);
 }

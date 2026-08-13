@@ -40,8 +40,11 @@ export interface Strings {
   /** Preuve que les alentours ont été comparés, quand aucune option n'est actionable. */
   aroundYouTitle: string;
   aroundYouCompared: string;
-  darkerFound: (score: number, minutes: number) => string;
+  darkestFoundLabel: string;
+  darkestAt: (place: string) => string;
+  darkestFigures: (score: number, km: number, minutes: number) => string;
   darkerNotWorth: string;
+  seePlace: string;
   stayStrongBody: string;
   decisionStayGood: string;
   decisionStayLimited: string;
@@ -184,11 +187,15 @@ const fr: Strings = {
   aroundYouTitle: "Analyse des alentours",
   aroundYouCompared:
     "Les zones accessibles autour de toi ont été comparées.",
-  darkerFound: (score, minutes) =>
-    `Ciel plus sombre trouvé : ${score}/100, à ${minutes} min.`,
-  darkerNotWorth: "Le gain ne justifie pas le trajet ce soir.",
+  darkestFoundLabel: "Ciel le plus sombre trouvé",
+  darkestAt: (place) => `près de ${place}`,
+  darkestFigures: (score, km, minutes) =>
+    `${score}/100 · ${km} km · environ ${minutes} min`,
+  darkerNotWorth:
+    "Le gain ne justifie pas le trajet selon notre analyse ce soir.",
+  seePlace: "Voir ce lieu",
   stayStrongBody:
-    "Tu as déjà de très bonnes conditions. Rien autour de toi n'offre assez de mieux pour justifier un déplacement.",
+    "Tu as déjà de très bonnes conditions. Notre analyse n'a trouvé aucun gain assez important pour justifier un déplacement.",
   decisionStayGood: "Reste ici ce soir",
   decisionStayLimited: "Reste dans ton secteur",
   decisionBestChoice: "Le meilleur choix ce soir",
@@ -369,11 +376,15 @@ const en: Strings = {
   analysisFailed: "Sky analysis failed. Please try again in a moment.",
   aroundYouTitle: "Around you",
   aroundYouCompared: "The reachable areas around you have been compared.",
-  darkerFound: (score, minutes) =>
-    `Darker sky found: ${score}/100, ${minutes} min away.`,
-  darkerNotWorth: "Not enough gain to recommend the drive tonight.",
+  darkestFoundLabel: "Darkest sky found",
+  darkestAt: (place) => `near ${place}`,
+  darkestFigures: (score, km, minutes) =>
+    `${score}/100 · ${km} km · about ${minutes} min`,
+  darkerNotWorth:
+    "On our analysis, the gain does not justify the drive tonight.",
+  seePlace: "See this place",
   stayStrongBody:
-    "You already have very good conditions. Nothing around you offers enough of an improvement to be worth a trip.",
+    "You already have very good conditions. Our analysis found no gain large enough to justify a trip.",
   decisionStayGood: "Stay right here tonight",
   decisionStayLimited: "Stay in your area",
   decisionBestChoice: "Your best call tonight",
