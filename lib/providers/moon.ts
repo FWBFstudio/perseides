@@ -53,31 +53,28 @@ export function darknessFactor(lat: number, lon: number, date: Date): number {
   return (-12 - sunAlt) / 6;
 }
 
-/** Convertit une heure locale Europe/Paris "YYYY-MM-DDTHH:MM" en Date UTC. */
-export function parisDate(isoLocal: string): Date {
-  for (const offset of ["+02:00", "+01:00"]) {
-    const candidate = new Date(`${isoLocal}:00${offset}`);
-    const back = new Intl.DateTimeFormat("fr-CA", {
-      timeZone: "Europe/Paris",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    })
-      .format(candidate)
-      .replace(", ", "T")
-      .replace(" ", "T");
-    if (back.startsWith(isoLocal.slice(0, 13))) return candidate;
-  }
-  return new Date(`${isoLocal}:00+02:00`);
+/**
+ * Convertit une heure locale du LIEU ANALYSÉ ("YYYY-MM-DDTHH:MM") en Date UTC,
+ * à partir du décalage renvoyé par Open-Meteo pour ce lieu.
+ *
+ * Le décalage est celui de la période interrogée : la fenêtre nocturne fait
+ * sept heures, elle ne peut donc pas enjamber un changement d'heure, qui a
+ * toujours lieu au petit matin et décale au plus l'une de ses extrémités.
+ */
+export function localDate(isoLocal: string, utcOffsetSeconds: number): Date {
+  const signe = utcOffsetSeconds < 0 ? "-" : "+";
+  const abs = Math.abs(utcOffsetSeconds);
+  const hh = String(Math.floor(abs / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((abs % 3600) / 60)).padStart(2, "0");
+  return new Date(`${isoLocal}:00${signe}${hh}:${mm}`);
 }
 
-function toLocalHHMM(date: Date | undefined): string | null {
+
+/** Heure locale du lieu analysé, au format 24 h. */
+function toLocalHHMM(date: Date | undefined, timeZone: string): string | null {
   if (!date || Number.isNaN(date.getTime())) return null;
   return new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "Europe/Paris",
+    timeZone,
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
@@ -90,9 +87,11 @@ function toLocalHHMM(date: Date | undefined): string | null {
 export function moonForNight(
   lat: number,
   lon: number,
-  hoursLocal: string[]
+  hoursLocal: string[],
+  utcOffsetSeconds: number,
+  timeZone: string
 ): MoonNight {
-  const dates = hoursLocal.map(parisDate);
+  const dates = hoursLocal.map((h) => localDate(h, utcOffsetSeconds));
   const midNight = dates[Math.floor(dates.length / 2)] ?? new Date();
 
   const illumination = SunCalc.getMoonIllumination(midNight).fraction;
@@ -129,8 +128,8 @@ export function moonForNight(
 
   return {
     illumination: +illumination.toFixed(3),
-    riseLocal: toLocalHHMM(inWindow(times1.rise) ?? inWindow(times2.rise)),
-    setLocal: toLocalHHMM(inWindow(times1.set) ?? inWindow(times2.set)),
+    riseLocal: toLocalHHMM(inWindow(times1.rise) ?? inWindow(times2.rise), timeZone),
+    setLocal: toLocalHHMM(inWindow(times1.set) ?? inWindow(times2.set), timeZone),
     maxImpact: +maxImpact.toFixed(3),
     level,
     optimal:

@@ -89,6 +89,33 @@ function RadiantDial({
   );
 }
 
+
+/**
+ * Message temporel : ce que l'utilisateur a besoin d'entendre selon l'heure
+ * qu'il est chez lui, et selon ce qui explique l'amélioration.
+ *
+ * Dire « les conditions s'améliorent » quand seule la hauteur du radiant
+ * change serait faux : le ciel, la Lune et la météo peuvent être identiques
+ * toute la nuit. C'est la géométrie de la pluie qui évolue.
+ */
+function situation(shower: Guidance, t: Strings): string {
+  if (shower.isNow) {
+    return shower.improvement === "none"
+      ? t.windowUntil(shower.window.end)
+      : t.windowNow;
+  }
+  switch (shower.improvement) {
+    case "radiant":
+      return t.improvementRadiant;
+    case "conditions":
+      return t.improvementConditions(shower.window.start);
+    case "mixed":
+      return t.improvementMixed;
+    default:
+      return t.windowStartsAt(shower.window.start);
+  }
+}
+
 export default function ShowerGuidanceCard({
   shower,
   t,
@@ -105,18 +132,45 @@ export default function ShowerGuidanceCard({
         {t.tonightTitle}
       </p>
 
-      <div className="mt-4">
-        <p className="text-[0.58rem] tracking-[0.16em] text-muted/80 uppercase">
-          {t.bestWindowLabel}
-        </p>
-        <p className="mt-1 text-[1.35rem] font-light text-moon tabular-nums">
-          {shower.window.start} <span className="text-muted">–</span>{" "}
-          {shower.window.end}
-        </p>
-        <p className="mt-1.5 text-[0.8rem] leading-relaxed text-muted">
-          {shower.isNow ? t.goodTimeNow : t.tooEarly(shower.window.start)}
-        </p>
-      </div>
+      {/* Pas de nuit astronomique : annoncer une fenêtre serait faux. Ce cas
+          est distinct du radiant sous l'horizon, traité plus bas. */}
+      {shower.noAstronomicalNight ? (
+        <div className="mt-4">
+          <p className="text-[0.58rem] tracking-[0.16em] text-muted/80 uppercase">
+            {t.noNightTitle}
+          </p>
+          <p className="mt-2 text-[0.85rem] leading-relaxed text-muted">
+            {t.noNightBody}
+          </p>
+        </div>
+      ) : (
+        <div className="mt-4">
+          <p className="text-[0.58rem] tracking-[0.16em] text-muted/80 uppercase">
+            {t.bestWindowLabel}
+          </p>
+          <p className="mt-1 text-[1.35rem] font-light text-moon tabular-nums">
+            {shower.window.start} <span className="text-muted">–</span>{" "}
+            {shower.window.end}
+          </p>
+
+          {/* Le meilleur moment est une information distincte de la fenêtre :
+              l'une dit quand c'est déjà utile, l'autre quand c'est le mieux.
+              Une plage remplace l'heure unique quand plusieurs heures sont
+              équivalentes, pour ne pas afficher une précision inexistante. */}
+          <p className="mt-2 text-[0.8rem] leading-relaxed text-muted">
+            <span className="text-muted/80">{t.peakLabel}</span>{" "}
+            <span className="text-accent">
+              {shower.peakEnd !== shower.window.peak
+                ? t.peakBetween(shower.window.peak, shower.peakEnd)
+                : t.peakAround(shower.window.peak)}
+            </span>
+          </p>
+
+          <p className="mt-1.5 text-[0.8rem] leading-relaxed text-muted">
+            {situation(shower, t)}
+          </p>
+        </div>
+      )}
 
       <div className="mt-5 border-t border-white/8 pt-4">
         <p className="text-[0.58rem] tracking-[0.16em] text-muted/80 uppercase">

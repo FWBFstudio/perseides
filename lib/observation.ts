@@ -38,8 +38,24 @@ const MPSAS_WORST = 17.5;
 const MPSAS_BEST = 22.0;
 /** mpsas supposé quand l'atlas n'a pas de donnée (ciel médiocre). */
 const MPSAS_FALLBACK = 19.0;
-/** Tolérance (points de qualité) pour étendre la fenêtre autour du pic. */
-const WINDOW_TOLERANCE = 8;
+/**
+ * FENÊTRE UTILE. Une heure en fait partie si son classement atteint cette
+ * fraction du meilleur de la nuit.
+ *
+ * Ce seuil était auparavant une tolérance absolue de 8 points, calibrée quand
+ * elle s'appliquait à la qualité seule, dont l'amplitude nocturne dépasse
+ * rarement 10 points. Depuis que le classement intègre la hauteur du radiant,
+ * son amplitude atteint 45 à 63 points : la tolérance absolue découpait alors
+ * des fenêtres ne captant qu'une médiane de 57 % de l'activité observable de
+ * la nuit. Exprimée en fraction du pic, elle en capte 90 %.
+ */
+const USEFUL_WINDOW_RATIO = 0.6;
+/**
+ * PLATEAU. Les heures dont le classement reste à cette fraction du pic sont
+ * pratiquement équivalentes : annoncer une heure unique serait une fausse
+ * précision, on annonce alors une plage.
+ */
+const PEAK_PLATEAU_RATIO = 0.95;
 /** Pénalité météo si pluie sur l'heure (> 0.1 mm). */
 const RAIN_PENALTY = 0.4;
 
@@ -55,6 +71,15 @@ export interface ObservationWindow {
   wholeNight: boolean;
   /** Heure locale du meilleur moment ("HH:MM"), au sein de la fenêtre. */
   peak: string;
+  /**
+   * Fin du plateau du pic quand plusieurs heures sont équivalentes, sinon
+   * identique à `peak`. Évite d'annoncer une heure précise sans fondement.
+   */
+  peakEnd: string;
+  /** Aucune heure n'atteint l'obscurité astronomique requise. */
+  noAstronomicalNight: boolean;
+  /** Ce qui explique l'amélioration entre le début de la fenêtre et le pic. */
+  improvement: "radiant" | "conditions" | "mixed" | "none";
 }
 
 function clamp01(x: number): number {
@@ -136,7 +161,13 @@ export function bestObservingWindow(
   hours: WeatherHour[],
   moonImpacts: number[],
   /** Part de l'activité accessible par heure (hauteur du radiant), 0 à 1. */
-  radiantFactors?: number[]
+  radiantFactors?: number[],
+  /**
+   * Obscurité astronomique par heure, séparée du radiant : un radiant sous
+   * l'horizon et une nuit qui ne tombe jamais sont deux situations
+   * différentes, qui appellent deux messages différents.
+   */
+  darknessFactors?: number[]
 ): ObservationWindow {
   if (hours.length === 0) {
     return {
@@ -146,6 +177,9 @@ export function bestObservingWindow(
       meanCloudCover: 100,
       wholeNight: true,
       peak: "02:00",
+      peakEnd: "02:00",
+      noAstronomicalNight: false,
+      improvement: "none",
     };
   }
   const mpsas = siteMpsas !== null && siteMpsas > 0 ? siteMpsas : MPSAS_FALLBACK;
@@ -164,14 +198,47 @@ export function bestObservingWindow(
     if (ranked[i] > ranked[peak]) peak = i;
   }
 
+  // Aucune heure assez sombre : il n'y a pas de nuit astronomique, et donc
+  // aucune fenêtre à recommander (hautes latitudes en été). À ne pas confondre
+  // avec un radiant sous l'horizon, qui se lit sur le facteur radiant.
+  const darkEnough = darknessFactors
+    ? darknessFactors.some((f) => (f ?? 0) > 0)
+    : true;
+
+  const seuil = ranked[peak] * USEFUL_WINDOW_RATIO;
   let start = peak;
   let end = peak;
-  while (start > 0 && ranked[start - 1] >= ranked[peak] - WINDOW_TOLERANCE) start--;
-  while (end < ranked.length - 1 && ranked[end + 1] >= ranked[peak] - WINDOW_TOLERANCE)
-    end++;
+  while (start > 0 && ranked[start - 1] >= seuil) start--;
+  while (end < ranked.length - 1 && ranked[end + 1] >= seuil) end++;
 
   const slice = qualities.slice(start, end + 1);
   const cloudSlice = hours.slice(start, end + 1);
+
+  // Plateau du pic : les heures suivantes qui restent pratiquement aussi bonnes.
+  let peakEnd = peak;
+  while (
+    peakEnd < ranked.length - 1 &&
+    ranked[peakEnd + 1] >= ranked[peak] * PEAK_PLATEAU_RATIO
+  ) {
+    peakEnd++;
+  }
+
+  // Ce qui explique l'amélioration entre le début de la fenêtre et le pic :
+  // la géométrie de la pluie, ou les conditions du ciel. Dire « les conditions
+  // s'améliorent » quand seul le radiant monte serait faux.
+  const gainQualite = qualities[peak] - qualities[start];
+  const gainFacteur = radiantFactors
+    ? (radiantFactors[peak] ?? 1) - (radiantFactors[start] ?? 1)
+    : 0;
+  let improvement: ObservationWindow["improvement"] = "none";
+  if (peak > start) {
+    const parQualite = Math.abs(gainQualite) >= 4;
+    const parFacteur = gainFacteur >= 0.15;
+    if (parQualite && parFacteur) improvement = "mixed";
+    else if (parFacteur) improvement = "radiant";
+    else if (parQualite && gainQualite > 0) improvement = "conditions";
+  }
+
   return {
     start: hhmm(hours[start].time),
     end: endOfHour(hours[end].time),
@@ -181,5 +248,8 @@ export function bestObservingWindow(
     ),
     wholeNight: end - start >= hours.length - 2,
     peak: hhmm(hours[peak].time),
+    peakEnd: hhmm(hours[peakEnd].time),
+    noAstronomicalNight: darkEnough === false,
+    improvement,
   };
 }

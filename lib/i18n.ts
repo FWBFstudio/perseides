@@ -129,6 +129,18 @@ export interface Strings {
   analyzingPlace: (label: string) => string;
   tonightTitle: string;
   bestWindowLabel: string;
+  peakLabel: string;
+  peakAround: (hour: string) => string;
+  peakBetween: (start: string, end: string) => string;
+  improvementRadiant: string;
+  improvementConditions: (hour: string) => string;
+  improvementMixed: string;
+  windowNow: string;
+  windowStartsAt: (hour: string) => string;
+  windowUntil: (hour: string) => string;
+  windowPassed: string;
+  noNightTitle: string;
+  noNightBody: string;
   whereToLookLabel: string;
   cardinals: Record<string, string>;
   /**
@@ -141,8 +153,6 @@ export interface Strings {
   lookAdvice: string;
   lookAnywhere: string;
   radiantOrigin: (fromDirection: string, deg: number) => string;
-  tooEarly: (start: string) => string;
-  goodTimeNow: string;
   radiantBelowHorizon: string;
   darkAdaptHint: string;
   safetyTitle: string;
@@ -299,7 +309,22 @@ const fr: Strings = {
   myLocation: "Ma position",
   analyzingPlace: (label) => `Lieu analysé : ${label}`,
   tonightTitle: "Ce soir",
-  bestWindowLabel: "Meilleur créneau",
+  bestWindowLabel: "Fenêtre favorable",
+  peakLabel: "Meilleur moment",
+  peakAround: (hour) => `vers ${hour}`,
+  peakBetween: (start, end) => `entre ${start} et ${end}`,
+  improvementRadiant:
+    "Les Perséides seront mieux placées au fil de la nuit.",
+  improvementConditions: (hour) => `Les conditions s'améliorent après ${hour}.`,
+  improvementMixed: "Le meilleur moment arrive plus tard dans la nuit.",
+  windowNow: "Tu es déjà dans une bonne fenêtre.",
+  windowStartsAt: (hour) => `La fenêtre favorable commence vers ${hour}.`,
+  windowUntil: (hour) => `Les conditions restent favorables jusqu'à ${hour}.`,
+  windowPassed: "Le meilleur créneau de cette nuit est passé.",
+  noNightTitle: "Pas de nuit assez sombre",
+  noNightBody:
+    "Le Soleil reste trop près de l'horizon cette nuit : le ciel ne devient jamais assez sombre pour de bonnes conditions d'observation.",
+
   whereToLookLabel: "Où regarder",
   cardinals: {
     N: "Nord",
@@ -327,9 +352,6 @@ const fr: Strings = {
   lookAnywhere: "Les Perséides peuvent apparaître partout dans le ciel.",
   radiantOrigin: (fromDirection, deg) =>
     `Elles semblent venir ${fromDirection}, à ${deg}° au-dessus de l'horizon.`,
-  tooEarly: (start) =>
-    `Tu peux déjà en voir quelques-unes, mais les conditions seront meilleures après ${start}.`,
-  goodTimeNow: "C'est le bon moment.",
   radiantBelowHorizon:
     "Le radiant reste sous l'horizon cette nuit depuis ta position.",
   darkAdaptHint:
@@ -487,7 +509,21 @@ const en: Strings = {
   myLocation: "My location",
   analyzingPlace: (label) => `Analyzing: ${label}`,
   tonightTitle: "Tonight",
-  bestWindowLabel: "Best viewing",
+  bestWindowLabel: "Good window",
+  peakLabel: "Best moment",
+  peakAround: (hour) => `around ${hour}`,
+  peakBetween: (start, end) => `between ${start} and ${end}`,
+  improvementRadiant: "The Perseids sit higher in the sky as the night goes on.",
+  improvementConditions: (hour) => `Conditions improve after ${hour}.`,
+  improvementMixed: "The best moment comes later in the night.",
+  windowNow: "You are already in a good window.",
+  windowStartsAt: (hour) => `The good window opens around ${hour}.`,
+  windowUntil: (hour) => `Conditions stay good until ${hour}.`,
+  windowPassed: "The best window of the night has passed.",
+  noNightTitle: "No dark enough night",
+  noNightBody:
+    "The Sun stays too close to the horizon tonight: the sky never gets dark enough for good observing conditions.",
+
   whereToLookLabel: "Where to look",
   cardinals: {
     N: "North",
@@ -515,9 +551,6 @@ const en: Strings = {
   lookAnywhere: "Perseids can show up anywhere overhead.",
   radiantOrigin: (fromDirection, deg) =>
     `They seem to come ${fromDirection}, ${deg}° above the horizon.`,
-  tooEarly: (start) =>
-    `You may already catch a few, but conditions get better after ${start}.`,
-  goodTimeNow: "Now is a great time.",
   radiantBelowHorizon:
     "The radiant stays below the horizon tonight from your location.",
   darkAdaptHint:

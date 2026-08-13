@@ -122,8 +122,18 @@ export interface CurrentPosition {
 
 /** Guidage d'observation de la pluie de météores pour la nuit analysée. */
 export interface ShowerGuidance {
-  /** Meilleur créneau et son pic ("HH:MM" locales). */
+  /**
+   * Fenêtre utile et son meilleur moment, en heures locales DU LIEU ANALYSÉ.
+   * `peak` et `peakEnd` diffèrent quand plusieurs heures sont équivalentes.
+   */
   window: { start: string; end: string; peak: string };
+  peakEnd: string;
+  /** Ce qui explique l'amélioration jusqu'au pic, pour formuler le conseil. */
+  improvement: "radiant" | "conditions" | "mixed" | "none";
+  /** Le ciel n'atteint jamais l'obscurité astronomique (hautes latitudes). */
+  noAstronomicalNight: boolean;
+  /** Fuseau du lieu analysé, identifiant IANA. */
+  timeZone: string;
   /** Hauteur du radiant au pic du créneau, en degrés. */
   radiantAltitude: number;
   /**

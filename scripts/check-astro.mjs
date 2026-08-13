@@ -242,4 +242,38 @@ await check("la conversion maison retrouve le Soleil calculé par suncalc", asyn
   console.log(`      écart maximal sur 12 points : ${ecartMax.toFixed(2)}°`);
 });
 
+
+console.log("\nHeures locales du lieu analysé");
+
+await check("une heure locale se convertit selon le décalage du lieu", async () => {
+  // Le moteur a longtemps interprété toutes les heures en Europe/Paris, ce qui
+  // décalait les créneaux annoncés partout ailleurs.
+  const { localDate } = await import("../lib/providers/moon.ts");
+  const cas = [
+    ["Europe/Paris en août", 7200, "2026-08-13T02:00", "2026-08-13T00:00:00.000Z"],
+    ["America/New_York en août", -14400, "2026-08-13T02:00", "2026-08-13T06:00:00.000Z"],
+    ["Asia/Tokyo", 32400, "2026-08-13T02:00", "2026-08-12T17:00:00.000Z"],
+    ["Atlantic/Reykjavik", 0, "2026-08-13T02:00", "2026-08-13T02:00:00.000Z"],
+    ["Australia/Sydney", 36000, "2026-08-13T02:00", "2026-08-12T16:00:00.000Z"],
+  ];
+  for (const [nom, offset, local, attendu] of cas) {
+    assert.equal(localDate(local, offset).toISOString(), attendu, nom);
+  }
+});
+
+await check("une fenêtre nocturne est calculée dans le fuseau demandé", async () => {
+  const { tonightWindow } = await import("../lib/providers/weather.ts");
+  // Un même instant donne des dates locales différentes selon le fuseau.
+  const instant = new Date("2026-08-13T23:30:00Z");
+  const paris = tonightWindow("Europe/Paris", instant);
+  const tokyo = tonightWindow("Asia/Tokyo", instant);
+  assert.equal(paris.start, "2026-08-14T22:00");
+  assert.equal(tokyo.start, "2026-08-14T22:00");
+  const newYork = tonightWindow("America/New_York", instant);
+  assert.equal(newYork.start, "2026-08-13T22:00", "New York est encore la veille");
+  for (const w of [paris, tokyo, newYork]) {
+    assert.ok(w.end.endsWith("T05:00"), "la nuit se termine à 5 h locales");
+  }
+});
+
 console.log(`\n${passed} vérifications passées.\n`);

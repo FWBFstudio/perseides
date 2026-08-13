@@ -9,11 +9,15 @@ import {
   tonightWindow,
   WEATHER_SOURCE,
 } from "@/lib/providers/weather";
-import { darknessFactor, moonForNight, parisDate } from "@/lib/providers/moon";
+import { darknessFactor, localDate, moonForNight } from "@/lib/providers/moon";
 import { CURRENT_SHOWER } from "@/lib/events/showers";
 import { radiantState } from "@/lib/astro/radiant";
 import { lightScoreOf } from "@/lib/scoring";
-import { auditHours, bestObservingWindow } from "@/lib/observation";
+import {
+  auditHours,
+  bestObservingWindow,
+  type ObservationWindow,
+} from "@/lib/observation";
 import { skyRank } from "@/lib/sky-quality";
 import { auditCandidates, buildRecommendations, decide } from "@/lib/recommend";
 import { getRouteAccess, isReachable } from "@/lib/providers/routing";
@@ -51,11 +55,13 @@ export async function POST(request: Request) {
 
   const candidates = generateCandidates({ lat, lon });
 
-  const [weathers, lights, routeAccess] = await Promise.all([
+  const [weather, lights, routeAccess] = await Promise.all([
     getNightWeather(candidates),
     Promise.all(candidates.map((c) => getLightPollution(c))),
     getRouteAccess({ lat, lon }, candidates),
   ]);
+  // Toutes les heures manipulées ensuite sont celles du LIEU ANALYSÉ.
+  const { locations: weathers, zone } = weather;
 
   // Lune : calculée une fois à la position utilisateur (variation négligeable
   // sur ≤ 50 km), sur les heures réelles de la fenêtre nocturne.
@@ -71,20 +77,22 @@ export async function POST(request: Request) {
       return `${day}T${t.slice(11)}`;
     });
   }
-  const moon = moonForNight(lat, lon, moonHourTimes);
+  const moon = moonForNight(lat, lon, moonHourTimes, zone.utcOffsetSeconds, zone.timeZone);
 
   // Hauteur du radiant heure par heure : elle décide du meilleur moment,
   // jamais du meilleur endroit (elle est identique à l'échelle des candidats).
   const hourTimes = weathers[0]?.hours.map((h) => h.time) ?? [];
   const radiantByHour = hourTimes.map((t) =>
-    radiantState(CURRENT_SHOWER, lat, lon, parisDate(t))
+    radiantState(CURRENT_SHOWER, lat, lon, localDate(t, zone.utcOffsetSeconds))
   );
   // Une heure ne vaut que si le ciel y est réellement noir : le crépuscule
   // astronomique borne la fin de nuit, quel que soit la hauteur du radiant.
-  const radiantFactors = radiantByHour.map(
-    (r, i) => r.factor * darknessFactor(lat, lon, parisDate(hourTimes[i]))
+  const darknessFactors = hourTimes.map((t) =>
+    darknessFactor(lat, lon, localDate(t, zone.utcOffsetSeconds))
   );
+  const radiantFactors = radiantByHour.map((r, i) => r.factor * darknessFactors[i]);
 
+  const fullWindows: ObservationWindow[] = [];
   const results: SpotResult[] = candidates.map((candidate, i) => {
     const light = lights[i];
     const { summary, hours } = weathers[i];
@@ -93,8 +101,10 @@ export async function POST(request: Request) {
       light?.mpsas ?? null,
       hours,
       moon.hourlyImpact,
-      radiantFactors
+      radiantFactors,
+      darknessFactors
     );
+    fullWindows[i] = window;
     return {
       ...candidate,
       lat: +candidate.lat.toFixed(4),
@@ -140,14 +150,14 @@ export async function POST(request: Request) {
   );
 
   // Guidage : orienté sur le pic du créneau retenu pour la position actuelle.
-  const currentWindow = current.window;
+  const currentWindow = fullWindows[0];
   const peakIndex = Math.max(
     0,
     hourTimes.findIndex((t) => t.slice(11, 16) === currentWindow.peak)
   );
   const peakRadiant = radiantByHour[peakIndex] ?? radiantByHour[0];
   const nowLocal = new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "Europe/Paris",
+    timeZone: zone.timeZone,
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
@@ -170,6 +180,10 @@ export async function POST(request: Request) {
         end: currentWindow.end,
         peak: currentWindow.peak,
       },
+      peakEnd: currentWindow.peakEnd,
+      improvement: currentWindow.improvement,
+      noAstronomicalNight: currentWindow.noAstronomicalNight,
+      timeZone: zone.timeZone,
       radiantAltitude: Math.round(peakRadiant?.altitude ?? 0),
       radiantCardinal: peakRadiant?.cardinal ?? "NE",
       belowHorizon: radiantByHour.every((r) => r.belowHorizon),
@@ -191,7 +205,7 @@ export async function POST(request: Request) {
     },
     recommendations,
     analyzedCount: results.length,
-    nightWindow: tonightWindow(),
+    nightWindow: tonightWindow(zone.timeZone),
     sources: {
       weather: WEATHER_SOURCE,
       lightPollution: LIGHT_POLLUTION_SOURCE,
