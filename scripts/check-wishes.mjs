@@ -273,4 +273,58 @@ await check("un schéma sans colonnes de traduction reste fonctionnel", async ()
   }
 });
 
+await check("un schéma réparé est détecté sans redéploiement", async () => {
+  // La migration s'applique à la main, donc pendant la vie d'un serveur déjà
+  // démarré. Un constat d'absence qui ne s'oublie jamais fige la lecture sur
+  // les colonnes de base et masque les traductions jusqu'au redéploiement.
+  process.env.SUPABASE_URL ??= "https://exemple.invalid";
+  process.env.SUPABASE_ANON_KEY ??= "clé-de-test";
+  const { listApprovedWishes } = await import("../lib/wishes/store.ts");
+  const vraiFetch = globalThis.fetch;
+  const vraiNow = Date.now;
+  const demandes = [];
+  try {
+    let migrationAppliquee = false;
+    globalThis.fetch = (url) => {
+      const cible = String(url);
+      demandes.push(cible.includes("source_lang") ? "avec" : "sans");
+      if (cible.includes("source_lang") && !migrationAppliquee) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ code: "42703", message: "column wishes.source_lang does not exist" }),
+            { status: 400 }
+          )
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify([{ id: "abc", text: "un vœu" }]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      );
+    };
+
+    await listApprovedWishes(5);
+    demandes.length = 0;
+
+    // Juste après le constat, on ne retente pas : ce serait une requête perdue.
+    await listApprovedWishes(5);
+    assert.deepEqual(demandes, ["sans"], "le constat doit tenir à court terme");
+
+    migrationAppliquee = true;
+    demandes.length = 0;
+    Date.now = () => vraiNow() + 120_000;
+
+    const lus = await listApprovedWishes(5);
+    assert.ok(
+      demandes.includes("avec"),
+      "passé le délai, les colonnes de traduction doivent être retentées"
+    );
+    assert.equal(lus.length, 1);
+  } finally {
+    globalThis.fetch = vraiFetch;
+    Date.now = vraiNow;
+  }
+});
+
 console.log(`\n${passed} vérifications passées.\n`);

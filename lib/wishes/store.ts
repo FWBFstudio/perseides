@@ -49,13 +49,39 @@ const TRANSLATION_COLUMNS = [
 ] as const;
 
 let translationColumnsExist: boolean | null = null;
+let schemaConstateA = 0;
 
 /**
- * Faux une fois qu'un appel a prouvé que les colonnes manquent. Sert à ne pas
+ * Un constat d'absence expire.
+ *
+ * La migration est appliquée à la main, donc pendant la vie d'un serveur déjà
+ * démarré. Sans expiration, le premier appel antérieur à la migration fige la
+ * lecture sur les colonnes de base et plus aucune traduction n'apparaît, même
+ * une fois le schéma en place : il faut alors redéployer pour rien.
+ */
+const RECONTROLE_SCHEMA_MS = 60_000;
+
+/** Vrai tant qu'on tient l'absence des colonnes pour acquise. */
+function colonnesTenuesPourAbsentes(): boolean {
+  if (translationColumnsExist !== false) return false;
+  if (Date.now() - schemaConstateA > RECONTROLE_SCHEMA_MS) {
+    translationColumnsExist = null;
+    return false;
+  }
+  return true;
+}
+
+function noterAbsence(): void {
+  translationColumnsExist = false;
+  schemaConstateA = Date.now();
+}
+
+/**
+ * Faux quand un appel récent a prouvé que les colonnes manquent. Sert à ne pas
  * dépenser du quota DeepL pour une traduction que la base rejettera.
  */
 export function translationColumnsAvailable(): boolean {
-  return translationColumnsExist !== false;
+  return !colonnesTenuesPourAbsentes();
 }
 
 async function missingTranslationColumns(res: Response): Promise<boolean> {
@@ -91,13 +117,12 @@ export async function insertWish(wish: {
     return copie;
   };
 
-  let res =
-    translationColumnsExist === false
-      ? await envoyer(sansTraduction())
-      : await envoyer(wish);
+  let res = colonnesTenuesPourAbsentes()
+    ? await envoyer(sansTraduction())
+    : await envoyer(wish);
 
   if (await missingTranslationColumns(res)) {
-    translationColumnsExist = false;
+    noterAbsence();
     res = await envoyer(sansTraduction());
   } else if (res.ok && translationColumnsExist === null) {
     translationColumnsExist = true;
@@ -127,13 +152,12 @@ export async function listApprovedWishes(limit = 80): Promise<StoredWish[]> {
   };
 
   const avecTraduction = `${BASE_COLUMNS},source_lang,translation_fr,translation_en`;
-  let res =
-    translationColumnsExist === false
-      ? await lire(BASE_COLUMNS)
-      : await lire(avecTraduction);
+  let res = colonnesTenuesPourAbsentes()
+    ? await lire(BASE_COLUMNS)
+    : await lire(avecTraduction);
 
   if (await missingTranslationColumns(res)) {
-    translationColumnsExist = false;
+    noterAbsence();
     res = await lire(BASE_COLUMNS);
   } else if (res.ok && translationColumnsExist === null) {
     translationColumnsExist = true;
