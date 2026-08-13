@@ -19,19 +19,30 @@ import { radiantAt, type MeteorShowerEvent } from "@/lib/events/showers";
  *
  * Ce facteur ne dit rien du nombre absolu de météores : il exprime la part de
  * l'activité géométriquement accessible à un instant donné.
+ *
+ * SPRINT 7.1 — une direction de regard calculée a été retirée d'ici.
+ * Elle ajoutait 40 degrés à l'AZIMUT du radiant pour en déduire un point
+ * cardinal impératif. Deux erreurs :
+ *
+ * 1. Un décalage d'azimut n'est pas un écart angulaire. Entre deux directions
+ *    de hauteurs h1 et h2, l'écart vrai vaut
+ *      cos θ = sin h1 · sin h2 + cos h1 · cos h2 · cos Δaz
+ *    Depuis le Nord de la France, ces 40 degrés d'azimut donnaient un écart
+ *    réel allant de 39,6° à 22 h à 27,7° à 4 h : la consigne dérivait avec la
+ *    hauteur du radiant, sans que rien ne la contrôle.
+ * 2. Aucune source ne prescrit une direction cardinale unique. L'IMO conseille
+ *    de placer le radiant en bord de champ, à 20 à 40 degrés, et de centrer le
+ *    regard entre 50 et 70 degrés de hauteur ; l'AMS parle d'environ 30 degrés
+ *    du radiant et 45 degrés de hauteur, et rappelle que les météores peuvent
+ *    apparaître partout, l'essentiel étant un ciel sombre et dégagé.
+ *
+ * Le radiant reste calculé : il décide du meilleur créneau et se rapporte à
+ * l'utilisateur comme origine apparente, jamais comme cible de visée.
  */
 
 export const RADIANT_MODEL = {
   /** En dessous, l'observation est considérée comme peu favorable (usage IMO). */
   lowAltitudeDeg: 20,
-  /** Hauteur de regard conseillée, à mi-hauteur du ciel. */
-  recommendedViewingAltitudeDeg: 45,
-  /**
-   * Écart conseillé entre le radiant et le centre du champ de vision.
-   * Les recommandations IMO et AMS convergent vers une quarantaine de degrés :
-   * les météores proches du radiant paraissent très courts.
-   */
-  offRadiantDeg: 40,
 } as const;
 
 export interface RadiantState {
@@ -63,23 +74,4 @@ export function radiantState(
     belowHorizon: altitude <= 0,
     low: altitude > 0 && altitude < RADIANT_MODEL.lowAltitudeDeg,
   };
-}
-
-/**
- * Direction vers laquelle se tourner : le radiant reste dans le champ mais
- * sur le côté, jamais au centre. On décale l'azimut vers le sud, côté où le
- * ciel est le plus dégagé depuis l'hémisphère nord pour un radiant au nord.
- */
-export function viewingDirection(radiantAzimuth: number): {
-  azimuth: number;
-  cardinal: CardinalPoint;
-} {
-  // Décalage vers le sud : on s'écarte du nord dans le sens qui ouvre le
-  // plus grand champ de ciel sombre.
-  const offset =
-    radiantAzimuth <= 180
-      ? RADIANT_MODEL.offRadiantDeg
-      : -RADIANT_MODEL.offRadiantDeg;
-  const azimuth = ((radiantAzimuth + offset) % 360 + 360) % 360;
-  return { azimuth, cardinal: azimuthToCardinal(azimuth) };
 }

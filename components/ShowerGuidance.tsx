@@ -2,14 +2,17 @@ import type { ShowerGuidance as Guidance } from "@/types";
 import type { Strings } from "@/lib/i18n";
 
 /**
- * « Ce soir » : quand observer et vers où se tourner.
+ * « Ce soir » : quand observer, et comment regarder.
  *
- * Deux décisions distinctes de « où aller » : ce bloc ne parle que du moment
- * et de l'orientation. La direction indiquée n'est pas celle du radiant mais
- * celle du regard, décalée d'une quarantaine de degrés, conformément aux
- * recommandations d'observation visuelle (IMO, AMS) : les météores proches du
- * radiant paraissent très courts, il vaut mieux le garder sur le côté du
- * champ de vision.
+ * La consigne principale ne désigne aucune direction cardinale, et c'est
+ * délibéré. Les sources d'observation visuelle (IMO, AMS) s'accordent sur
+ * trois points : les météores d'une pluie peuvent apparaître partout dans le
+ * ciel, il ne faut pas fixer le radiant, et ce qui compte le plus est un ciel
+ * sombre et dégagé. Aucune ne prescrit un point cardinal unique.
+ *
+ * Le radiant reste affiché, mais comme origine apparente des météores, en
+ * information secondaire. Voir lib/astro/radiant.ts pour l'audit qui a conduit
+ * à retirer la direction de regard calculée.
  */
 
 const COMPASS_POINTS: { key: "N" | "E" | "S" | "W"; angle: number }[] = [
@@ -19,56 +22,63 @@ const COMPASS_POINTS: { key: "N" | "E" | "S" | "W"; angle: number }[] = [
   { key: "W", angle: 270 },
 ];
 
-/** Boussole minimale : les quatre points et un arc vers la direction utile. */
-function MiniCompass({
+/** Angle en degrés pour chaque point cardinal. */
+const COMPASS_ANGLES: Record<string, number> = {
+  N: 0,
+  NE: 45,
+  E: 90,
+  SE: 135,
+  S: 180,
+  SW: 225,
+  W: 270,
+  NW: 315,
+};
+
+/**
+ * Cadran situant le radiant. Un repère ponctuel, sans secteur ni aiguille :
+ * l'ancienne version dessinait un cône cyan qui se lisait « vise ici », ce
+ * que les sources ne permettent pas d'affirmer.
+ */
+function RadiantDial({
   azimuth,
   letters,
 }: {
   azimuth: number;
   letters: Strings["compassLetters"];
 }) {
-  const size = 92;
+  const size = 68;
   const c = size / 2;
-  const r = 34;
+  const r = 21;
   const rad = ((azimuth - 90) * Math.PI) / 180;
   const x = c + r * Math.cos(rad);
   const y = c + r * Math.sin(rad);
-  // Secteur large : on regarde une zone du ciel, pas une cible.
-  const spread = 32;
-  const a1 = ((azimuth - spread - 90) * Math.PI) / 180;
-  const a2 = ((azimuth + spread - 90) * Math.PI) / 180;
 
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      className="h-[92px] w-[92px] shrink-0"
+      className="h-[68px] w-[68px] shrink-0"
       aria-hidden
     >
-      <circle cx={c} cy={c} r={r} fill="none" stroke="rgba(118,135,155,0.28)" strokeWidth="1" />
-      <path
-        d={`M ${c} ${c} L ${c + r * Math.cos(a1)} ${c + r * Math.sin(a1)} A ${r} ${r} 0 0 1 ${c + r * Math.cos(a2)} ${c + r * Math.sin(a2)} Z`}
-        fill="rgba(127,214,226,0.16)"
+      <circle
+        cx={c}
+        cy={c}
+        r={r}
+        fill="none"
+        stroke="rgba(118,135,155,0.28)"
+        strokeWidth="1"
       />
-      <line
-        x1={c}
-        y1={c}
-        x2={x}
-        y2={y}
-        stroke="rgba(127,214,226,0.85)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <circle cx={x} cy={y} r="2.6" fill="#c9edf3" />
+      <circle cx={x} cy={y} r="3.2" fill="#7fd6e2" />
+      <circle cx={x} cy={y} r="6.5" fill="rgba(127,214,226,0.18)" />
       {COMPASS_POINTS.map(({ key, angle }) => {
         const a = ((angle - 90) * Math.PI) / 180;
         return (
           <text
             key={key}
-            x={c + (r + 10) * Math.cos(a)}
-            y={c + (r + 10) * Math.sin(a) + 3.5}
+            x={c + (r + 8) * Math.cos(a)}
+            y={c + (r + 8) * Math.sin(a) + 3}
             textAnchor="middle"
-            fontSize="9"
-            letterSpacing="1"
+            fontSize="8"
+            letterSpacing="0.8"
             fill="rgba(118,135,155,0.85)"
           >
             {letters[key]}
@@ -86,7 +96,8 @@ export default function ShowerGuidanceCard({
   shower: Guidance;
   t: Strings;
 }) {
-  const direction = t.cardinals[shower.viewingCardinal] ?? shower.viewingCardinal;
+  const from =
+    t.cardinalsFrom[shower.radiantCardinal] ?? shower.radiantCardinal;
 
   return (
     <section className="w-full rounded-2xl border border-white/8 px-5 py-5 text-left">
@@ -107,52 +118,40 @@ export default function ShowerGuidanceCard({
         </p>
       </div>
 
-      {shower.belowHorizon ? (
-        <p className="mt-5 border-t border-white/8 pt-4 text-[0.8rem] leading-relaxed text-muted">
-          {t.radiantBelowHorizon}
+      <div className="mt-5 border-t border-white/8 pt-4">
+        <p className="text-[0.58rem] tracking-[0.16em] text-muted/80 uppercase">
+          {t.whereToLookLabel}
         </p>
-      ) : (
-        <div className="mt-5 border-t border-white/8 pt-4">
-          <p className="text-[0.58rem] tracking-[0.16em] text-muted/80 uppercase">
-            {t.whereToLookLabel}
+
+        {/* La consigne de terrain, seule information principale. */}
+        <p className="mt-2 text-[1.05rem] leading-snug text-accent">
+          {t.lookAdvice}
+        </p>
+        <p className="mt-1.5 text-[0.8rem] leading-relaxed text-muted">
+          {t.lookAnywhere}
+        </p>
+
+        {/* Le radiant, en information secondaire assumée. */}
+        {shower.belowHorizon ? (
+          <p className="mt-4 text-[0.75rem] leading-relaxed text-muted/80">
+            {t.radiantBelowHorizon}
           </p>
-          <div className="mt-2 flex items-center gap-4">
-            <div className="min-w-0 flex-1">
-              {/* Le texte porte l'information : le visuel ne fait que l'appuyer. */}
-              <p className="text-[1.05rem] leading-snug text-accent">
-                {t.lookAdvice(direction)}
-              </p>
-              <p className="mt-1.5 text-[0.8rem] leading-relaxed text-muted">
-                {t.lookHeightHint}
-              </p>
-            </div>
-            <MiniCompass
-              // L'arc pointe la direction du regard, pas le radiant.
-              azimuth={COMPASS_ANGLES[shower.viewingCardinal] ?? 45}
+        ) : (
+          <div className="mt-4 flex items-center gap-3">
+            <p className="min-w-0 flex-1 text-[0.85rem] leading-relaxed text-muted">
+              {t.radiantOrigin(from, shower.radiantAltitude)}
+            </p>
+            <RadiantDial
+              azimuth={COMPASS_ANGLES[shower.radiantCardinal] ?? 45}
               letters={t.compassLetters}
             />
           </div>
-          <p className="mt-3 text-[0.65rem] text-muted/70">
-            {t.radiantDetail(shower.radiantAltitude)}
-          </p>
-        </div>
-      )}
+        )}
+      </div>
 
-      <p className="mt-4 text-[0.65rem] leading-relaxed text-muted/70">
+      <p className="mt-4 text-[0.65rem] leading-relaxed text-muted/80">
         {t.darkAdaptHint}
       </p>
     </section>
   );
 }
-
-/** Angle en degrés pour chaque point cardinal, pour l'aiguille. */
-const COMPASS_ANGLES: Record<string, number> = {
-  N: 0,
-  NE: 45,
-  E: 90,
-  SE: 135,
-  S: 180,
-  SW: 225,
-  W: 270,
-  NW: 315,
-};

@@ -75,10 +75,11 @@ export const HOW_IT_WORKS: Record<Lang, HowContent> = {
         paragraphs: [
           "Pendant une pluie d'étoiles filantes, toutes les heures ne se valent pas.",
           "Les météores semblent tous venir d'une même zone du ciel, appelée le radiant. Plus cette zone est haute au-dessus de l'horizon, plus tu peux en voir : quand elle est basse, la plupart des trajectoires restent sous ton horizon.",
-          "Perseides croise la hauteur de cette zone, l'obscurité réelle de la nuit, la Lune et la météo, heure par heure, puis retient le créneau où tout se recoupe le mieux. Il indique aussi vers où regarder, à bonne distance du radiant : c'est un peu à côté que les traînées sont les plus longues.",
+          "Perseides croise la hauteur de cette zone, l'obscurité réelle de la nuit, la Lune et la météo, heure par heure, puis retient le créneau où tout se recoupe le mieux.",
+          "En revanche, Perseides ne te donne pas une direction unique à fixer, et c'est volontaire. Les météores d'une pluie traversent tout le ciel : ceux qui apparaissent près du radiant sont très courts, ceux qui s'en éloignent laissent les plus longues traînées. Les organisations d'observateurs conseillent de garder le radiant sur le côté du champ de vision, jamais au centre, et rappellent que le plus important reste un ciel sombre et bien dégagé. Mieux vaut donc regarder largement, à mi-hauteur, du côté où ton ciel est le plus propre.",
         ],
         aside:
-          "La position du radiant, la date et l'heure du maximum viennent du calendrier annuel de l'International Meteor Organization.",
+          "La position du radiant, la date et l'heure du maximum viennent du calendrier annuel de l'International Meteor Organization. Les consignes d'observation reprennent celles de l'IMO et de l'American Meteor Society.",
       },
       {
         title: "Le trajet",
@@ -199,10 +200,11 @@ export const HOW_IT_WORKS: Record<Lang, HowContent> = {
         paragraphs: [
           "During a meteor shower, not every hour is worth the same.",
           "Meteors all appear to come from one area of the sky, called the radiant. The higher that area sits above the horizon, the more you can see: when it is low, most of the tracks stay below your horizon.",
-          "Perseides crosses the height of that area with the real darkness of the night, the Moon and the weather, hour by hour, then keeps the window where everything lines up best. It also tells you where to look, well to the side of the radiant: that is where the trails are longest.",
+          "Perseides crosses the height of that area with the real darkness of the night, the Moon and the weather, hour by hour, then keeps the window where everything lines up best.",
+          "What Perseides will not do is hand you one direction to stare at, and that is deliberate. Shower meteors cross the whole sky: the ones near the radiant are very short, the ones further out leave the longest trails. Observer organisations advise keeping the radiant to the side of your field of view rather than at its centre, and they stress that a dark, wide open sky matters more than any compass bearing. So look broadly, halfway up, toward whichever part of your sky is cleanest.",
         ],
         aside:
-          "The position of the radiant, and the date and time of the peak, come from the yearly calendar of the International Meteor Organization.",
+          "The position of the radiant, and the date and time of the peak, come from the yearly calendar of the International Meteor Organization. The viewing advice follows the guidance of the IMO and the American Meteor Society.",
       },
       {
         title: "The drive",

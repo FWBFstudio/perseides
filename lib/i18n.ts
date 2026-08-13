@@ -114,12 +114,18 @@ export interface Strings {
   bestWindowLabel: string;
   whereToLookLabel: string;
   cardinals: Record<string, string>;
+  /**
+   * Formes complètes « d'où viennent les météores ». Jamais composées à la
+   * volée : « vers le est » et « vers le ouest » sont fautifs en français,
+   * l'élision dépend de la direction.
+   */
+  cardinalsFrom: Record<string, string>;
   compassLetters: { N: string; E: string; S: string; W: string };
-  lookAdvice: (direction: string) => string;
-  lookHeightHint: string;
+  lookAdvice: string;
+  lookAnywhere: string;
+  radiantOrigin: (fromDirection: string, deg: number) => string;
   tooEarly: (start: string) => string;
   goodTimeNow: string;
-  radiantDetail: (deg: number) => string;
   radiantBelowHorizon: string;
   darkAdaptHint: string;
   safetyTitle: string;
@@ -270,14 +276,25 @@ const fr: Strings = {
     W: "Ouest",
     NW: "Nord-Ouest",
   },
+  cardinalsFrom: {
+    N: "du nord",
+    NE: "du nord-est",
+    E: "de l'est",
+    SE: "du sud-est",
+    S: "du sud",
+    SW: "du sud-ouest",
+    W: "de l'ouest",
+    NW: "du nord-ouest",
+  },
   compassLetters: { N: "N", E: "E", S: "S", W: "O" },
-  lookAdvice: (direction) => `Regarde vers le ${direction.toLowerCase()}`,
-  lookHeightHint:
-    "Regarde à mi-hauteur du ciel, largement, sans fixer un point précis.",
+  lookAdvice:
+    "Regarde largement, à mi-hauteur du ciel, du côté le plus sombre et le plus dégagé.",
+  lookAnywhere: "Les Perséides peuvent apparaître partout dans le ciel.",
+  radiantOrigin: (fromDirection, deg) =>
+    `Elles semblent venir ${fromDirection}, à ${deg}° au-dessus de l'horizon.`,
   tooEarly: (start) =>
     `Tu peux déjà en voir quelques-unes, mais les conditions seront meilleures après ${start}.`,
   goodTimeNow: "C'est le bon moment.",
-  radiantDetail: (deg) => `Radiant à ${deg}° au-dessus de l'horizon`,
   radiantBelowHorizon:
     "Le radiant reste sous l'horizon cette nuit depuis ta position.",
   darkAdaptHint:
@@ -430,14 +447,25 @@ const en: Strings = {
     W: "West",
     NW: "North-West",
   },
+  cardinalsFrom: {
+    N: "from the north",
+    NE: "from the north-east",
+    E: "from the east",
+    SE: "from the south-east",
+    S: "from the south",
+    SW: "from the south-west",
+    W: "from the west",
+    NW: "from the north-west",
+  },
   compassLetters: { N: "N", E: "E", S: "S", W: "W" },
-  lookAdvice: (direction) => `Look towards the ${direction.toLowerCase()}`,
-  lookHeightHint:
-    "Look about halfway up the sky, broadly, without fixing on one point.",
+  lookAdvice:
+    "Look broadly, halfway up the sky, toward the darkest and most open part.",
+  lookAnywhere: "Perseids can show up anywhere overhead.",
+  radiantOrigin: (fromDirection, deg) =>
+    `They seem to come ${fromDirection}, ${deg}° above the horizon.`,
   tooEarly: (start) =>
     `You may already catch a few, but conditions get better after ${start}.`,
   goodTimeNow: "Now is a great time.",
-  radiantDetail: (deg) => `Radiant ${deg}° above the horizon`,
   radiantBelowHorizon:
     "The radiant stays below the horizon tonight from your location.",
   darkAdaptHint:

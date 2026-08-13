@@ -126,12 +126,11 @@ export interface ShowerGuidance {
   window: { start: string; end: string; peak: string };
   /** Hauteur du radiant au pic du créneau, en degrés. */
   radiantAltitude: number;
-  /** Point cardinal du radiant au pic. */
+  /**
+   * Point cardinal du radiant au pic : origine apparente des météores,
+   * jamais une direction de visée (voir lib/astro/radiant.ts).
+   */
   radiantCardinal: string;
-  /** Direction conseillée pour le regard (radiant gardé sur le côté). */
-  viewingCardinal: string;
-  /** Hauteur de regard conseillée, en degrés. */
-  viewingAltitude: number;
   /** Le radiant reste-t-il sous l'horizon sur toute la fenêtre ? */
   belowHorizon: boolean;
   /** Le créneau est-il déjà commencé au moment de la requête ? */

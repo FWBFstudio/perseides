@@ -11,7 +11,7 @@ import {
 } from "@/lib/providers/weather";
 import { darknessFactor, moonForNight, parisDate } from "@/lib/providers/moon";
 import { CURRENT_SHOWER } from "@/lib/events/showers";
-import { radiantState, viewingDirection, RADIANT_MODEL } from "@/lib/astro/radiant";
+import { radiantState } from "@/lib/astro/radiant";
 import { lightScoreOf } from "@/lib/scoring";
 import { bestObservingWindow } from "@/lib/observation";
 import { skyRank } from "@/lib/sky-quality";
@@ -144,7 +144,6 @@ export async function POST(request: Request) {
     hourTimes.findIndex((t) => t.slice(11, 16) === currentWindow.peak)
   );
   const peakRadiant = radiantByHour[peakIndex] ?? radiantByHour[0];
-  const viewing = viewingDirection(peakRadiant?.azimuth ?? 45);
   const nowLocal = new Intl.DateTimeFormat("fr-FR", {
     timeZone: "Europe/Paris",
     hour: "2-digit",
@@ -171,8 +170,6 @@ export async function POST(request: Request) {
       },
       radiantAltitude: Math.round(peakRadiant?.altitude ?? 0),
       radiantCardinal: peakRadiant?.cardinal ?? "NE",
-      viewingCardinal: viewing.cardinal,
-      viewingAltitude: RADIANT_MODEL.recommendedViewingAltitudeDeg,
       belowHorizon: radiantByHour.every((r) => r.belowHorizon),
       isNow: inWindow,
     },
