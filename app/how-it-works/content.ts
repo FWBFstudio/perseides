@@ -95,6 +95,7 @@ export const HOW_IT_WORKS: Record<Lang, HowContent> = {
           "C'est ici que Perseides se sépare d'une simple carte de pollution lumineuse.",
           "Un ciel un peu meilleur à une heure de route n'est pas forcément un meilleur choix qu'un très bon ciel à douze minutes. Perseides traite donc séparément deux questions : la qualité d'observation d'un lieu, et ce que vaut le déplacement pour s'y rendre.",
           "C'est pourquoi il peut répondre : reste ici, va juste à côté, ce trajet vaut vraiment le coup, ou encore voici le ciel le plus sombre si tu veux aller plus loin. Le lieu au ciel le plus sombre n'est presque jamais le meilleur choix.",
+          "Il arrive donc que Perseides trouve un ciel plus sombre sans te conseiller d'y aller. Dans ce cas il te le dit quand même, mais comme un résultat de la comparaison, pas comme une option : ne rien recommander est aussi une conclusion.",
         ],
       },
       {
@@ -228,6 +229,7 @@ export const HOW_IT_WORKS: Record<Lang, HowContent> = {
           "This is where Perseides parts ways with a plain light-pollution map.",
           "A slightly better sky an hour away is not necessarily a better call than a very good sky twelve minutes away. So Perseides treats two questions separately: how good a place is to observe from, and what the trip to get there is worth.",
           "That is how it can answer: stay here, go just nearby, this drive really is worth it, or here is the darkest sky if you want to go further. The place with the darkest sky is almost never the best call.",
+          "So Perseides sometimes finds a darker sky without advising you to go there. It still tells you, but as an outcome of the comparison rather than an option: recommending nothing is a conclusion too.",
         ],
       },
       {

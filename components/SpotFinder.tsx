@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useState } from "react";
 import type {
+  Decision,
   Destination,
   MoonInfo,
   Recommendation,
@@ -99,6 +100,53 @@ function isLongTrip(reco: Recommendation): boolean {
 
 function decisionKicker(reco: Recommendation, t: Strings): string {
   return isLongTrip(reco) ? t.decisionWorthTrip : t.decisionBestChoice;
+}
+
+
+/**
+ * Une destination calculée par le moteur peut jouer deux rôles très différents,
+ * et le moteur les distingue déjà sans que l'interface l'ait exploité.
+ *
+ * En mode « bouge », `best_sky` a passé trois filtres, dont une justification
+ * partielle du trajet : c'est une VRAIE ALTERNATIVE, que quelqu'un peut
+ * choisir à la place du compromis recommandé.
+ *
+ * En mode « reste ici », `best_sky` n'est retenu que sur un critère de
+ * noirceur, sans aucun test de justification : lib/recommend.ts le qualifie
+ * lui-même « à titre d'information ». L'afficher sous « pour aller plus loin »
+ * revenait à proposer un trajet que le moteur vient de juger non rentable.
+ * C'est une PREUVE D'ANALYSE, pas une option.
+ */
+function isActionable(reco: Recommendation, decision: Decision): boolean {
+  return !(reco.role === "best_sky" && decision === "stay");
+}
+
+/**
+ * État éditorial de la conclusion. Jamais affiché : il ne sert qu'à choisir la
+ * formulation. Entièrement dérivé de sorties existantes, sans nouveau seuil —
+ * `STAY_GOOD_QUALITY` est celui qui distinguait déjà les deux textes de STAY,
+ * et la longueur du trajet celui qui choisit déjà le libellé du hero.
+ */
+type RecommendationState =
+  | "stay_strong"
+  | "stay_balanced"
+  | "stay_limited"
+  | "move_clear"
+  | "move_worth_it";
+
+const STAY_GOOD_QUALITY = 65;
+
+function recommendationState(
+  data: RecommendResponse,
+  best: Recommendation | undefined
+): RecommendationState {
+  if (data.decision === "stay") {
+    if (data.current.quality < STAY_GOOD_QUALITY) return "stay_limited";
+    // Aucun ciel nettement plus sombre à portée : on est vraiment bien ici.
+    const darker = (data.recommendations ?? []).some((r) => r.role === "best_sky");
+    return darker ? "stay_balanced" : "stay_strong";
+  }
+  return best && isLongTrip(best) ? "move_worth_it" : "move_clear";
 }
 
 /** Messages d'analyse qui se succèdent calmement (2,4 s), sans boucler. */
@@ -579,20 +627,32 @@ function AltCard({
   );
 }
 
-function StayCard({ data, t }: { data: RecommendResponse; t: Strings }) {
+function StayCard({
+  data,
+  state,
+  t,
+}: {
+  data: RecommendResponse;
+  state: RecommendationState;
+  t: Strings;
+}) {
   const { current } = data;
-  const good = current.quality >= 65;
   const skyLabel =
     current.skyRank >= 0 ? t.skyLabels[current.skyRank] : t.skyUnknown;
+  const limited = state === "stay_limited";
 
   return (
     <article className="w-full rounded-3xl border border-white/12 bg-surface/60 px-6 py-7 text-left">
       {/* Rester est une recommandation à part entière : elle prend le titre. */}
       <h2 className="text-[1.7rem] leading-tight font-light text-foreground">
-        {good ? t.decisionStayGood : t.decisionStayLimited}
+        {limited ? t.decisionStayLimited : t.decisionStayGood}
       </h2>
       <p className="mt-3 text-[0.95rem] leading-relaxed text-muted">
-        {good ? t.stayGoodBody : t.stayLimitedBody}
+        {limited
+          ? t.stayLimitedBody
+          : state === "stay_strong"
+            ? t.stayStrongBody
+            : t.stayGoodBody}
       </p>
 
       {/* Le score justifie la décision, il ne la remplace pas. */}
@@ -603,10 +663,49 @@ function StayCard({ data, t }: { data: RecommendResponse; t: Strings }) {
         {t.cloudLabel(current.weather.meanCloudCover)}
       </p>
 
-      <p className="mt-5 border-t border-white/8 pt-4 text-xs leading-relaxed text-muted/70">
+      <p className="mt-5 border-t border-white/8 pt-4 text-xs leading-relaxed text-muted">
         {t.stayGuidance}
       </p>
     </article>
+  );
+}
+
+/**
+ * Preuve que les alentours ont été comparés. Elle remplace la section des
+ * options quand aucune n'est actionable : sans elle, « reste ici » se lirait
+ * comme « rien trouvé ». Traitement volontairement sobre, et aucun bouton
+ * d'itinéraire : proposer d'y aller contredirait ce que la phrase affirme.
+ */
+function AnalysisEvidence({
+  evidence,
+  t,
+  /** La section des options porte déjà un filet de clôture : on n'en ajoute
+      pas un second, deux traits rapprochés se lisant comme un défaut. */
+  afterOptions,
+}: {
+  evidence: Recommendation | undefined;
+  t: Strings;
+  afterOptions: boolean;
+}) {
+  return (
+    <section
+      className={`w-full px-1 text-left ${
+        afterOptions ? "" : "border-t border-white/12 pt-6"
+      }`}
+    >
+      <h2 className="text-[0.58rem] tracking-[0.18em] text-muted uppercase">
+        {t.aroundYouTitle}
+      </h2>
+      <p className="mt-2 text-[0.8rem] leading-relaxed text-muted">
+        {t.aroundYouCompared}
+      </p>
+      {evidence && evidence.drivingMinutes !== null && (
+        <p className="mt-2 text-[0.8rem] leading-relaxed text-muted">
+          {t.darkerFound(evidence.quality, evidence.drivingMinutes)}{" "}
+          {t.darkerNotWorth}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -630,7 +729,11 @@ function Results({
   const recos = data.recommendations ?? [];
   const stay = data.decision === "stay";
   const best = stay ? undefined : recos[0];
-  const others = stay ? recos : recos.slice(1);
+  const state = recommendationState(data, best);
+  // Une section d'options n'existe que si elle contient de vraies options.
+  const candidates = stay ? recos : recos.slice(1);
+  const others = candidates.filter((r) => isActionable(r, data.decision));
+  const evidence = candidates.find((r) => !isActionable(r, data.decision));
 
   return (
     <div
@@ -646,7 +749,7 @@ function Results({
       {/* OÙ ? Une seule recommandation dominante, jamais deux. */}
       {stay ? (
         <div className="text-reveal w-full [animation-delay:0.05s]">
-          <StayCard data={data} t={t} />
+          <StayCard data={data} state={state} t={t} />
         </div>
       ) : best ? (
         <div className="text-reveal w-full [animation-delay:0.05s]">
@@ -696,6 +799,23 @@ function Results({
             ))}
           </div>
         </section>
+      )}
+
+      {/* La preuve accompagne les options plutôt que de les remplacer : un
+          ciel plus sombre écarté reste une information sur ce qui a été
+          cherché, même quand une option locale existe par ailleurs. */}
+      {stay && (
+        <div
+          className={`text-reveal w-full [animation-delay:0.36s] ${
+            others.length > 0 ? "mt-1" : "mt-6"
+          }`}
+        >
+          <AnalysisEvidence
+            evidence={evidence}
+            afterOptions={others.length > 0}
+            t={t}
+          />
+        </div>
       )}
 
       <Link

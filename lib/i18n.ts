@@ -37,6 +37,12 @@ export interface Strings {
   cityNotFound: string;
   citySearchFailed: string;
   analysisFailed: string;
+  /** Preuve que les alentours ont été comparés, quand aucune option n'est actionable. */
+  aroundYouTitle: string;
+  aroundYouCompared: string;
+  darkerFound: (score: number, minutes: number) => string;
+  darkerNotWorth: string;
+  stayStrongBody: string;
   decisionStayGood: string;
   decisionStayLimited: string;
   decisionBestChoice: string;
@@ -175,11 +181,20 @@ const fr: Strings = {
   cityNotFound: "Ville introuvable. Essaie une autre orthographe.",
   citySearchFailed: "Recherche de la ville impossible. Réessaie.",
   analysisFailed: "L'analyse du ciel a échoué. Réessaie dans un instant.",
+  aroundYouTitle: "Analyse des alentours",
+  aroundYouCompared:
+    "Les zones accessibles autour de toi ont été comparées.",
+  darkerFound: (score, minutes) =>
+    `Ciel plus sombre trouvé : ${score}/100, à ${minutes} min.`,
+  darkerNotWorth: "Le gain ne justifie pas le trajet ce soir.",
+  stayStrongBody:
+    "Tu as déjà de très bonnes conditions. Rien autour de toi n'offre assez de mieux pour justifier un déplacement.",
   decisionStayGood: "Reste ici ce soir",
   decisionStayLimited: "Reste dans ton secteur",
   decisionBestChoice: "Le meilleur choix ce soir",
   decisionWorthTrip: "Ça vaut le trajet",
-  stayGoodBody: "Ton secteur offre déjà d'excellentes conditions. Aucun déplacement ne se justifie.",
+  stayGoodBody:
+    "Ton ciel est déjà assez bon pour observer les Perséides. Il existe plus sombre plus loin, mais le gain ne justifie pas le trajet ce soir.",
   stayLimitedBody: "Les conditions sont limitées cette nuit, et aucun déplacement analysé ne les améliore assez pour valoir le trajet.",
   howItWorksLink: "Comment Perseides choisit ce lieu ?",
   howItWorksShort: "Comment ça marche",
@@ -352,11 +367,19 @@ const en: Strings = {
   cityNotFound: "City not found. Try another spelling.",
   citySearchFailed: "City lookup failed. Please try again.",
   analysisFailed: "Sky analysis failed. Please try again in a moment.",
+  aroundYouTitle: "Around you",
+  aroundYouCompared: "The reachable areas around you have been compared.",
+  darkerFound: (score, minutes) =>
+    `Darker sky found: ${score}/100, ${minutes} min away.`,
+  darkerNotWorth: "Not enough gain to recommend the drive tonight.",
+  stayStrongBody:
+    "You already have very good conditions. Nothing around you offers enough of an improvement to be worth a trip.",
   decisionStayGood: "Stay right here tonight",
   decisionStayLimited: "Stay in your area",
   decisionBestChoice: "Your best call tonight",
   decisionWorthTrip: "Worth the drive",
-  stayGoodBody: "Your area already offers excellent conditions. No trip is worth making.",
+  stayGoodBody:
+    "Your sky is already good enough for the Perseids. Darker skies exist further out, but the gain does not justify the drive tonight.",
   stayLimitedBody: "Conditions are limited tonight, and no analyzed trip improves them enough to be worth it.",
   howItWorksLink: "How does Perseides choose this place?",
   howItWorksShort: "How it works",
