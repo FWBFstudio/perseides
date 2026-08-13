@@ -37,6 +37,7 @@ export const PRIVACY_CONTENT: Record<Lang, PrivacyContent> = {
         paragraphs: [
           "Ton prénom et ton vœu sont visibles publiquement dans le ciel des vœux. Rien d'autre n'est demandé : pas de compte, pas d'email, pas d'identité vérifiée.",
           "La ville éventuellement affichée est approximative. Elle vient soit d'une ville que tu as saisie toi-même, soit d'une position volontairement dégradée (environ 50 km de précision). Aucune position GPS précise n'est publiée ni conservée avec un vœu.",
+          "Lorsqu'un vœu est écrit dans une autre langue que le français ou l'anglais, son texte est envoyé à DeepL pour en produire une traduction. Cette traduction est calculée une seule fois, à l'envoi, et conservée avec le vœu. Le texte original n'est jamais remplacé.",
         ],
       },
       {
@@ -72,6 +73,7 @@ export const PRIVACY_CONTENT: Record<Lang, PrivacyContent> = {
         paragraphs: [
           "Your first name and your wish are publicly visible in the wishing sky. Nothing else is asked: no account, no email, no verified identity.",
           "Any city shown is approximate. It comes either from a city you typed yourself, or from a deliberately coarsened position (about 50 km precision). No precise GPS position is ever published or stored with a wish.",
+          "When a wish is written in a language other than French or English, its text is sent to DeepL to produce a translation. That translation is computed once, when the wish is sent, and stored alongside it. The original text is never replaced.",
         ],
       },
       {

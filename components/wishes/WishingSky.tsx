@@ -31,6 +31,8 @@ interface SkyWish {
   countryCode: string | null;
   lat: number | null;
   lon: number | null;
+  /** Traduction dans la langue d'interface, absente si le vœu y est déjà. */
+  translation: string | null;
 }
 
 type ShowPhase = "hidden" | "emerging" | "present" | "dissolving";
@@ -67,6 +69,7 @@ function debugWishes(): SkyWish[] | null {
       countryCode: place.cc,
       lat: place.lat,
       lon: place.lon,
+      translation: null,
     }));
   return list.length > 0 ? list : null;
 }
@@ -267,6 +270,19 @@ export default function WishingSky({ lang }: { lang: Lang }) {
                 >
                   {current.text}
                 </p>
+                {/* La traduction reste au second plan : plus petite, en muted,
+                    précédée d'un court filet qui la sépare sans la nommer. Le
+                    vœu original garde sa langue et sa direction d'écriture ;
+                    la traduction est toujours de gauche à droite. */}
+                {current.translation && (
+                  <p
+                    dir="ltr"
+                    lang={lang}
+                    className="mx-auto mt-4 max-w-[22rem] border-t border-white/10 pt-3 text-[0.85rem] leading-relaxed text-muted"
+                  >
+                    {current.translation}
+                  </p>
+                )}
               </article>
             </div>
           )

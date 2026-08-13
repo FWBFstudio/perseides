@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { pickLang } from "@/lib/i18n";
 import { moderateWish, sanitizeWish } from "@/lib/wishes/moderation";
 import { insertWish, listApprovedWishes } from "@/lib/wishes/store";
+import { translateWish, translationFor } from "@/lib/wishes/translate";
 
 export const runtime = "nodejs";
 
@@ -122,8 +124,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ id: null });
   }
 
+  // Traduction avant insertion, et non après. Le rôle anonyme n'a pas de droit
+  // d'écriture en mise à jour, et lui en accorder un pour ce seul besoin
+  // ouvrirait la modification de n'importe quel vœu. Un vœu n'est donc jamais
+  // visible sans ses traductions. En cas d'échec de DeepL, l'insertion se fait
+  // sans elles : le vœu part toujours.
+  const translation = await translateWish(text);
+
   const stored = await insertWish({
     text,
+    source_lang: translation.sourceLang,
+    translation_fr: translation.translationFr,
+    translation_en: translation.translationEn,
+    translation_status: translation.status,
     first_name: firstName,
     city,
     country_code: country,
@@ -145,6 +158,9 @@ export async function GET(request: Request) {
   const exclude = new Set(
     (url.searchParams.get("exclude") ?? "").split(",").filter(Boolean)
   );
+  // La langue d'interface décide de la seule traduction envoyée : inutile de
+  // faire voyager celle que le client n'affichera pas.
+  const lang = pickLang(request.headers.get("accept-language"));
 
   const wishes = (await listApprovedWishes(80)).filter((w) => !exclude.has(w.id));
 
@@ -163,6 +179,7 @@ export async function GET(request: Request) {
       countryCode: w.country_code,
       lat: w.geo_lat !== null ? Number(w.geo_lat) : null,
       lon: w.geo_lon !== null ? Number(w.geo_lon) : null,
+      translation: translationFor(lang, w),
     })),
   });
 }
