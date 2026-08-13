@@ -87,7 +87,7 @@ export const HOW_IT_WORKS: Record<Lang, HowContent> = {
           "En revanche, Perseides ne te donne pas une direction unique à fixer, et c'est volontaire. Les météores d'une pluie traversent tout le ciel : ceux qui apparaissent près du radiant sont très courts, ceux qui s'en éloignent laissent les plus longues traînées. Les organisations d'observateurs conseillent de garder le radiant sur le côté du champ de vision, jamais au centre, et rappellent que le plus important reste un ciel sombre et bien dégagé. Mieux vaut donc regarder largement, à mi-hauteur, du côté où ton ciel est le plus propre.",
         ],
         aside:
-          "La position du radiant, la date et l'heure du maximum viennent du calendrier annuel de l'International Meteor Organization. Les consignes d'observation reprennent celles de l'IMO et de l'American Meteor Society.",
+          "Une pluie n'est pas un interrupteur : elle a une période d'activité, du 17 juillet au 24 août pour les Perséides, et un maximum à l'intérieur. C'est ce que dit l'état affiché sur la page d'accueil. La position du radiant, la date et l'heure du maximum viennent du calendrier annuel de l'International Meteor Organization. Les consignes d'observation reprennent celles de l'IMO et de l'American Meteor Society.",
       },
       {
         title: "Le trajet",
@@ -221,7 +221,7 @@ export const HOW_IT_WORKS: Record<Lang, HowContent> = {
           "What Perseides will not do is hand you one direction to stare at, and that is deliberate. Shower meteors cross the whole sky: the ones near the radiant are very short, the ones further out leave the longest trails. Observer organisations advise keeping the radiant to the side of your field of view rather than at its centre, and they stress that a dark, wide open sky matters more than any compass bearing. So look broadly, halfway up, toward whichever part of your sky is cleanest.",
         ],
         aside:
-          "The position of the radiant, and the date and time of the peak, come from the yearly calendar of the International Meteor Organization. The viewing advice follows the guidance of the IMO and the American Meteor Society.",
+          "A shower is not a switch: it has an activity period, 17 July to 24 August for the Perseids, with a maximum inside it. That is what the status on the home page reports. The position of the radiant, and the date and time of the peak, come from the yearly calendar of the International Meteor Organization. The viewing advice follows the guidance of the IMO and the American Meteor Society.",
       },
       {
         title: "The drive",

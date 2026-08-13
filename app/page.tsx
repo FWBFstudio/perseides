@@ -3,31 +3,116 @@ import SpotFinder from "@/components/SpotFinder";
 import WishActions from "@/components/wishes/WishActions";
 import Footer from "@/components/Footer";
 import { pickLang, STRINGS } from "@/lib/i18n";
+import { CURRENT_SHOWER } from "@/lib/events/showers";
+import type { ShowerPhase } from "@/lib/events/phase";
+import { formatDay, formatNight, showerStatus } from "@/lib/events/phase";
 
-export default async function Home() {
-  const lang = pickLang((await headers()).get("accept-language"));
+/**
+ * Fuseau de l'utilisateur, déduit de l'en-tête posé par Vercel.
+ *
+ * La homepage ne demande pas la position : la géolocalisation n'arrive qu'au
+ * clic, et rien n'est conservé. Cet en-tête suffit pourtant à situer la nuit
+ * d'observation, ce qui évite d'annoncer « le maximum est passé » à quelqu'un
+ * encore dehors. En son absence, UTC : l'état reste juste à quelques heures près.
+ */
+function readTimeZone(value: string | null): string {
+  if (!value) return "UTC";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return value;
+  } catch {
+    return "UTC";
+  }
+}
+
+const PHASES = ["upcoming", "rising", "peak", "fading", "ended"] as const;
+
+/**
+ * Prévisualisation d'un état, dans l'esprit du `?wishDebug=` du ciel des vœux.
+ * Les cinq états ne se rencontrent qu'à cinq moments de l'année : sans cela,
+ * quatre d'entre eux ne seraient jamais relus avant d'être vus par quelqu'un.
+ * Seul l'affichage change, jamais le moteur.
+ */
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ preview?: string }>;
+}) {
+  const h = await headers();
+  const lang = pickLang(h.get("accept-language"));
   const t = STRINGS[lang];
 
+  const timeZone = readTimeZone(h.get("x-vercel-ip-timezone"));
+  const status = showerStatus(CURRENT_SHOWER, timeZone);
+  const demande = (await searchParams).preview;
+  const phase = PHASES.includes(demande as (typeof PHASES)[number])
+    ? (demande as ShowerPhase)
+    : status.phase;
+
+  const body =
+    phase === "upcoming"
+      ? t.eventBody.upcoming(
+          formatDay(CURRENT_SHOWER.activeFrom, lang),
+          formatNight(status.peakNight, lang)
+        )
+      : phase === "rising"
+        ? t.eventBody.rising(
+            formatNight(status.peakNight, lang),
+            phase === status.phase ? status.nightsToPeak : null
+          )
+        : phase === "peak"
+          ? t.eventBody.peak
+          : phase === "fading"
+            ? t.eventBody.fading(formatDay(CURRENT_SHOWER.activeTo, lang))
+            : t.eventBody.ended;
+
   return (
-    <main className="relative flex min-h-dvh flex-col items-center px-6 pt-[max(4.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-center">
+    <main
+      data-event-phase={phase}
+      className="relative flex min-h-dvh flex-col items-center px-6 pt-[max(4.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-center"
+    >
       <div className="starfield" aria-hidden />
       <div className="meteor" aria-hidden />
 
       <h1 className="site-title text-reveal text-[clamp(2.5rem,11vw,4rem)] font-light tracking-[0.08em] text-moon [animation-delay:0.15s] [text-shadow:0_0_40px_rgba(194,204,219,0.12)]">
         Perseides
       </h1>
-      <p data-invite className="text-reveal mt-4 max-w-[22rem] text-base leading-relaxed text-muted [animation-delay:0.45s] sm:max-w-md sm:text-lg">
-        {t.tagline}
-      </p>
-      <p data-invite className="text-reveal mt-3 text-[0.7rem] tracking-[0.18em] text-muted/60 uppercase [animation-delay:0.7s]">
-        {t.peakTonight}
+
+      <p
+        data-invite
+        className={`text-reveal mt-5 max-w-[20rem] text-[clamp(1.1rem,4.6vw,1.4rem)] leading-snug font-light [animation-delay:0.45s] sm:max-w-md ${
+          phase === "peak" ? "text-accent" : "text-moon"
+        }`}
+      >
+        {t.eventTitle[phase]}
       </p>
 
-      <div className="finder-slot text-reveal relative z-10 mt-12 flex w-full flex-1 flex-col items-center [animation-delay:0.95s]">
-        <SpotFinder lang={lang} />
-      </div>
+      <p
+        data-invite
+        className="text-reveal mt-3 max-w-[21rem] text-[0.95rem] leading-relaxed text-muted [animation-delay:0.7s] sm:max-w-md"
+      >
+        {body}
+      </p>
 
-      <div className="text-reveal [animation-delay:1.2s]">
+      {phase === "ended" ? (
+        <div className="flex-1" aria-hidden />
+      ) : (
+        <div className="finder-slot text-reveal relative z-10 mt-12 flex w-full flex-1 flex-col items-center [animation-delay:0.95s]">
+          <SpotFinder
+            lang={lang}
+            hint={phase === "fading" ? t.eventPeakPassed : null}
+          />
+        </div>
+      )}
+
+      <div className="text-reveal flex flex-col items-center [animation-delay:1.2s]">
+        {/* La porte qui reste ouverte annonce le geste qui la franchit : elle
+            se place contre lui, pas seule en haut de l'écran. */}
+        {phase === "ended" && (
+          <p className="mb-5 max-w-[20rem] text-[0.95rem] leading-relaxed text-muted">
+            {t.eventEndedInvite}
+          </p>
+        )}
         <WishActions lang={lang} />
       </div>
 

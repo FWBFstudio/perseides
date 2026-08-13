@@ -8,6 +8,8 @@
  * texte d'un vœu reste toujours dans sa langue originale, sans traduction.
  */
 
+import type { ShowerPhase } from "@/lib/events/phase";
+
 export type Lang = "fr" | "en";
 
 /** Langue préférée = premier tag par poids q de l'en-tête Accept-Language. */
@@ -26,8 +28,22 @@ export function pickLang(acceptLanguage: string | null | undefined): Lang {
 }
 
 export interface Strings {
-  tagline: string;
-  peakTonight: string;
+  /**
+   * Cycle de vie de l'événement. Le titre dit où en est la pluie, le corps
+   * l'explique avec les dates de l'événement, jamais des dates codées ici.
+   */
+  eventTitle: Record<ShowerPhase, string>;
+  eventBody: {
+    upcoming: (debut: string, nuitDuMax: string) => string;
+    rising: (nuitDuMax: string, nuits: number | null) => string;
+    peak: string;
+    fading: (fin: string) => string;
+    ended: string;
+  };
+  /** Nuance sous le bouton quand le maximum est derrière nous. */
+  eventPeakPassed: string;
+  /** Ce qui reste ouvert une fois la période terminée. */
+  eventEndedInvite: string;
   cta: string;
   statusLocating: string;
   statusSequence: string[];
@@ -178,8 +194,27 @@ export interface Strings {
 }
 
 const fr: Strings = {
-  tagline: "Trouve le meilleur endroit pour observer le ciel ce soir.",
-  peakTonight: "Les Perséides atteignent leur maximum cette nuit",
+  eventTitle: {
+    upcoming: "Les Perséides approchent",
+    rising: "Les Perséides sont de retour",
+    peak: "C'est le maximum des Perséides",
+    fading: "Le maximum est passé",
+    ended: "Les Perséides 2026 sont terminées",
+  },
+  eventBody: {
+    upcoming: (debut, nuitDuMax) =>
+      `Elles deviennent actives le ${debut}. Maximum attendu ${nuitDuMax}.`,
+    rising: (nuitDuMax, nuits) =>
+      nuits === 1
+        ? "Leur activité monte vers le maximum, attendu demain soir."
+        : `Leur activité monte vers le maximum, attendu ${nuitDuMax}.`,
+    peak: "C'est cette nuit qu'elles sont les plus nombreuses.",
+    fading: (fin) =>
+      `Elles restent actives jusqu'au ${fin}, mais leur activité décroît.`,
+    ended: "Elles reviendront en juillet prochain.",
+  },
+  eventPeakPassed: "De belles nuits restent possibles.",
+  eventEndedInvite: "Le ciel des vœux, lui, reste ouvert.",
   cta: "Trouver mon spot",
   statusLocating: "On te localise…",
   statusSequence: [
@@ -380,8 +415,27 @@ const fr: Strings = {
 };
 
 const en: Strings = {
-  tagline: "Find the best place to watch the sky tonight.",
-  peakTonight: "The Perseids peak tonight",
+  eventTitle: {
+    upcoming: "The Perseids are on their way",
+    rising: "The Perseids are back",
+    peak: "The Perseids are at their peak",
+    fading: "The peak has passed",
+    ended: "The 2026 Perseids are over",
+  },
+  eventBody: {
+    upcoming: (debut, nuitDuMax) =>
+      `They become active on ${debut}. Maximum expected ${nuitDuMax}.`,
+    rising: (nuitDuMax, nuits) =>
+      nuits === 1
+        ? "Activity is building towards the maximum, expected tomorrow night."
+        : `Activity is building towards the maximum, expected ${nuitDuMax}.`,
+    peak: "Tonight is when they are at their most numerous.",
+    fading: (fin) =>
+      `They stay active until ${fin}, though their activity is fading.`,
+    ended: "They will be back next July.",
+  },
+  eventPeakPassed: "Good nights are still possible.",
+  eventEndedInvite: "The wishing sky stays open.",
   cta: "Find my spot",
   statusLocating: "Finding you…",
   statusSequence: [

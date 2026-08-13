@@ -168,7 +168,14 @@ function StatusSequence({ messages }: { messages: string[] }) {
   );
 }
 
-export default function SpotFinder({ lang }: { lang: Lang }) {
+export default function SpotFinder({
+  lang,
+  hint = null,
+}: {
+  lang: Lang;
+  /** Nuance de contexte sous le bouton, quand l'état de l'événement en appelle une. */
+  hint?: string | null;
+}) {
   const t = STRINGS[lang];
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [stale, setStale] = useState(false);
@@ -304,6 +311,11 @@ export default function SpotFinder({ lang }: { lang: Lang }) {
         >
           {t.cta}
         </button>
+        {hint && (
+          <p className="max-w-[19rem] text-[0.8rem] leading-relaxed text-muted">
+            {hint}
+          </p>
+        )}
         <button
           onClick={() =>
             setPhase({ name: "picking", previous: null, message: null })

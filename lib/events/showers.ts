@@ -28,6 +28,13 @@ export interface MeteorShowerEvent {
   radiantDrift: { ra: number; dec: number };
   /** Instant de référence du maximum (UTC). */
   peak: string;
+  /**
+   * Maximum large publié par l'IMO (UTC), quand le calendrier en donne un.
+   * Sert à décider quelle nuit locale mérite d'être appelée « la nuit du
+   * maximum » : l'instant seul ne suffit pas, une nuit dure sept heures.
+   */
+  peakFrom?: string;
+  peakTo?: string;
   /** Période d'activité (UTC). */
   activeFrom: string;
   activeTo: string;
@@ -45,6 +52,8 @@ export const METEOR_SHOWERS: Record<string, MeteorShowerEvent> = {
     radiantDec: 58,
     radiantDrift: { ra: 1.4, dec: 0.25 },
     peak: "2026-08-13T03:00:00Z",
+    peakFrom: "2026-08-12T21:00:00Z",
+    peakTo: "2026-08-13T09:00:00Z",
     activeFrom: "2026-07-17T00:00:00Z",
     activeTo: "2026-08-24T23:59:00Z",
     zhr: 100,
