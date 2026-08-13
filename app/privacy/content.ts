@@ -41,6 +41,15 @@ export const PRIVACY_CONTENT: Record<Lang, PrivacyContent> = {
         ],
       },
       {
+        title: "Ce que Perseides mesure de son usage",
+        paragraphs: [
+          "Perseides compte comment le produit est utilisé, jamais qui l'utilise. Deux outils s'en chargent : Vercel Analytics pour les pages vues, la provenance, le pays et le type d'appareil, et Umami pour quelques gestes précis, par exemple le lancement d'une analyse, la décision obtenue, l'ouverture d'un itinéraire ou l'envoi d'un vœu.",
+          "Ces événements ne portent aucun contenu. Ni coordonnées, ni ville, ni adresse, ni nom du lieu recommandé, ni texte de vœu, ni traduction, ni identifiant. Un déplacement recommandé est décrit par « proche » ou « lointain », jamais par une durée exacte : la donnée sert à comprendre le produit, pas à retrouver quelqu'un.",
+          "Perseides ne dépose aucun cookie pour ces mesures et ne crée aucun identifiant de son côté. Vercel décrit une identification par empreinte calculée depuis la requête, sans cookie tiers, effacée au bout de vingt-quatre heures ; Umami indique ne pas utiliser de cookie et ne pas collecter de donnée personnelle. Les détails font foi dans leurs politiques respectives, liées ci-dessous.",
+          "La mesure ne tourne qu'en production. Le développement et les déploiements de test n'envoient rien.",
+        ],
+      },
+      {
         title: "Ce que Perseides ne garantit pas",
         paragraphs: [
           "Les recommandations sont des estimations issues de modèles. L'accès réel, l'éclairage local, le terrain, les horaires et la sécurité d'un lieu ne sont pas vérifiés.",
@@ -50,7 +59,8 @@ export const PRIVACY_CONTENT: Record<Lang, PrivacyContent> = {
       {
         title: "Sources principales",
         paragraphs: [
-          "Open-Meteo (météo), Light Pollution Atlas 2025 de David Lorenz sur données VIIRS/EOG (pollution lumineuse), suncalc (éphémérides lunaires), OpenStreetMap via Overpass et Nominatim (lieux), OSRM (temps de trajet), Supabase (stockage des vœux).",
+          "Open-Meteo (météo), Light Pollution Atlas 2025 de David Lorenz sur données VIIRS/EOG (pollution lumineuse), suncalc (éphémérides lunaires), OpenStreetMap via Overpass et Nominatim (lieux), OSRM (temps de trajet), Supabase (stockage des vœux), DeepL (traduction des vœux), Vercel Analytics et Umami (mesure d'usage).",
+          "Politiques : vercel.com/docs/analytics/privacy-policy et umami.is/docs/faq.",
         ],
       },
     ],
@@ -77,6 +87,15 @@ export const PRIVACY_CONTENT: Record<Lang, PrivacyContent> = {
         ],
       },
       {
+        title: "What Perseides measures about its own use",
+        paragraphs: [
+          "Perseides counts how the product is used, never who uses it. Two tools do this: Vercel Analytics for page views, referrers, country and device type, and Umami for a few specific gestures, such as starting an analysis, the decision it returned, opening directions, or sending a wish.",
+          "These events carry no content. No coordinates, no city, no address, no name of the recommended place, no wish text, no translation, no identifier. A recommended trip is described as « near » or « far », never as an exact duration: the data is there to understand the product, not to find anyone.",
+          "Perseides sets no cookie for these measurements and creates no identifier of its own. Vercel describes identification by a hash computed from the request, without third-party cookies, discarded after twenty-four hours; Umami states that it uses no cookies and collects no personal data. Their own policies, linked below, are what count.",
+          "Measurement runs in production only. Development and test deployments send nothing.",
+        ],
+      },
+      {
         title: "What Perseides does not guarantee",
         paragraphs: [
           "Recommendations are model-based estimates. Actual access, local lighting, terrain, opening hours and safety of a location are not verified.",
@@ -86,7 +105,8 @@ export const PRIVACY_CONTENT: Record<Lang, PrivacyContent> = {
       {
         title: "Main sources",
         paragraphs: [
-          "Open-Meteo (weather), David Lorenz's Light Pollution Atlas 2025 based on VIIRS/EOG data (light pollution), suncalc (lunar ephemerides), OpenStreetMap via Overpass and Nominatim (places), OSRM (driving times), Supabase (wish storage).",
+          "Open-Meteo (weather), David Lorenz's Light Pollution Atlas 2025 based on VIIRS/EOG data (light pollution), suncalc (lunar ephemerides), OpenStreetMap via Overpass and Nominatim (places), OSRM (driving times), Supabase (wish storage), DeepL (wish translation), Vercel Analytics and Umami (usage measurement).",
+          "Policies: vercel.com/docs/analytics/privacy-policy and umami.is/docs/faq.",
         ],
       },
     ],

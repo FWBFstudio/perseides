@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
+import Script from "next/script";
+import { Analytics } from "@vercel/analytics/next";
 import { Geist } from "next/font/google";
+import { analyticsEnabled } from "@/lib/debug";
 import { pickLang } from "@/lib/i18n";
 import {
   openGraphFor,
@@ -54,6 +57,7 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const lang = pickLang((await headers()).get("accept-language"));
+  const mesure = analyticsEnabled();
   return (
     <html
       lang={lang}
@@ -71,6 +75,27 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
         {children}
+
+        {/* MESURE. Montée ici et nulle part ailleurs : le layout racine est le
+            seul point traversé par toutes les pages, donc le seul qui garantit
+            un chargement unique.
+
+            Vercel Analytics compte les pages et le trafic. Umami porte les
+            événements produit. Les deux ne sont rendus qu'en production : ni le
+            développement, ni les déploiements de prévisualisation ne doivent
+            peser sur les chiffres. `data-domains` est un second garde-fou, au
+            cas où le script serait servi depuis un autre hôte. */}
+        {mesure && (
+          <>
+            <Analytics />
+            <Script
+              src="https://cloud.umami.is/script.js"
+              data-website-id="ffaa12e8-dcb8-4ffd-b73d-c705a2d1d648"
+              data-domains="perseides-snowy.vercel.app"
+              strategy="afterInteractive"
+            />
+          </>
+        )}
       </body>
     </html>
   );

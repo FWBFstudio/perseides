@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { STRINGS, type Lang } from "@/lib/i18n";
+import { EVENTS, trackEvent } from "@/lib/analytics";
 
 const MAX_LENGTH = 120;
 const NAME_MAX = 30;
@@ -93,7 +94,13 @@ export default function WishComposer({
     })
       .then((r) => r.json())
       .then((d: { id?: string | null }) => {
-        if (d.id) rememberOwnWish(d.id);
+        if (!d.id) return;
+        rememberOwnWish(d.id);
+        // MESURE : après la confirmation du serveur, jamais au clic. Un vœu
+        // rejeté par la modération revient sans identifiant et ne compte pas.
+        // L'identifiant sert à ne plus montrer son propre vœu ; il ne quitte
+        // pas le navigateur, et le texte du vœu encore moins.
+        trackEvent(EVENTS.wishSubmitted);
       })
       .catch(() => {});
     setTimeout(() => setPhase("sent"), 2300);

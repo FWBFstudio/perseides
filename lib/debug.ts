@@ -20,3 +20,16 @@ export function debugSurfacesEnabled(): boolean {
   if (vercel) return vercel !== "production";
   return process.env.NODE_ENV !== "production";
 }
+
+/**
+ * MESURE : l'inverse exact de la règle ci-dessus.
+ *
+ * Les aides au développement vivent partout SAUF en production ; la mesure ne
+ * vit QU'EN production. Confondre les deux polluerait les données avec les
+ * essais de développement et les captures de recette. Les deux fonctions sont
+ * donc écrites séparément plutôt que l'une déduite de l'autre, pour qu'aucune
+ * relecture rapide ne les prenne l'une pour l'autre.
+ */
+export function analyticsEnabled(): boolean {
+  return process.env.VERCEL_ENV === "production";
+}

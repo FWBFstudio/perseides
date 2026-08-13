@@ -10,6 +10,7 @@ import type {
   RecommendResponse,
 } from "@/types";
 import { STRINGS, type Lang, type Strings } from "@/lib/i18n";
+import { EVENTS, trackEvent } from "@/lib/analytics";
 import ShowerGuidanceCard from "@/components/ShowerGuidance";
 import LocationPicker from "@/components/LocationPicker";
 import { formatCoordinates, parseLocationInput } from "@/lib/location-input";
@@ -94,6 +95,23 @@ function formatRatio(ratio: number): string {
  * le trajet ». Le ciel le plus sombre n'est jamais une recommandation.
  */
 const LOCAL_TRIP_MAX_MIN = 25;
+
+/**
+ * MESURE d'une analyse aboutie. Le nom de l'événement porte déjà la décision,
+ * il serait redondant de la répéter en propriété. Pour un déplacement, la seule
+ * chose ajoutée est l'effort demandé, dans les deux classes que l'interface
+ * distingue déjà : jamais une durée exacte, jamais un lieu.
+ */
+function trackResult(data: RecommendResponse): void {
+  if (data.decision === "stay") {
+    trackEvent(EVENTS.spotResultStay);
+    return;
+  }
+  const principale = data.recommendations.find((r) => r.role !== "best_sky");
+  trackEvent(EVENTS.spotResultMove, {
+    trip: principale && isLongTrip(principale) ? "far" : "local",
+  });
+}
 
 /** Au-delà, ce n'est plus une alternative mais un catalogue. */
 const MAX_ALTERNATIVES = 3;
@@ -207,12 +225,20 @@ export default function SpotFinder({
     delete document.documentElement.dataset.restoring;
   }, []);
 
+  /**
+   * MESURE. Les deux seuls appels du parcours d'analyse vivent ici, et non dans
+   * un effet de rendu : une analyse est un appel à cette fonction, ni un rendu,
+   * ni une restauration de session, ni un changement de langue. La restauration
+   * pose directement la phase « done » sans passer par ici, donc elle ne peut
+   * pas fabriquer de faux entonnoir. Un échec ne produit aucun résultat.
+   */
   async function analyze(
     position: { lat: number; lon: number },
     label?: string
   ) {
     setPhase({ name: "analyzing" });
     if (label !== undefined) setPlaceLabel(label);
+    trackEvent(EVENTS.spotSearchStarted);
     try {
       const res = await fetch("/api/recommend", {
         method: "POST",
@@ -225,6 +251,7 @@ export default function SpotFinder({
       setLastPosition(position);
       setStale(false);
       setPhase({ name: "done", data });
+      trackResult(data);
     } catch {
       setPhase({ name: "error", message: t.analysisFailed });
     }
@@ -567,6 +594,7 @@ function BestCard({
 
       <a
         href={navigationUrl(destination, name)}
+        onClick={() => trackEvent(EVENTS.directionsClicked)}
         className="pressable mt-6 block w-full rounded-full bg-accent py-3.5 text-center text-base font-medium tracking-[0.04em] text-[#0a1420]"
       >
         {t.goThere}
@@ -639,6 +667,7 @@ function AltCard({
       )}
       <a
         href={navigationUrl(destination, name)}
+        onClick={() => trackEvent(EVENTS.alternativeClicked, { role: reco.role })}
         className="pressable mt-1 inline-block rounded-full py-3.5 text-[0.8rem] tracking-[0.04em] text-accent/90 hover:text-accent"
       >
         {t.goThere} →
@@ -755,6 +784,9 @@ function AnalysisEvidence({
               consultable. Lien discret, jamais un bouton plein, pour ne pas
               contredire la phrase qui précède. */}
           <a
+            onClick={() =>
+              trackEvent(EVENTS.alternativeClicked, { role: "best_sky" })
+            }
             href={navigationUrl(
               evidence.destination,
               destinationName(evidence.destination, t)
@@ -880,6 +912,7 @@ function Results({
 
       <Link
         href="/how-it-works"
+        onClick={() => trackEvent(EVENTS.howItWorksOpened)}
         className="pressable text-reveal mt-2 rounded px-3 py-3.5 text-center text-[0.72rem] tracking-[0.04em] text-muted underline decoration-muted/30 underline-offset-4 hover:text-foreground hover:decoration-muted [animation-delay:0.5s]"
       >
         {t.howItWorksLink}
