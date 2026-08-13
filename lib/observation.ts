@@ -94,6 +94,40 @@ function endOfHour(isoLocal: string): string {
 }
 
 /**
+ * AUDIT UNIQUEMENT. Recalcule les mêmes valeurs horaires que
+ * `bestObservingWindow`, pour les rendre observables sans toucher au résultat.
+ */
+export function auditHours(
+  siteMpsas: number | null,
+  hours: WeatherHour[],
+  moonImpacts: number[],
+  radiantFactors?: number[]
+): {
+  time: string;
+  quality: number;
+  ranked: number;
+  cloudCover: number;
+  precipitation: number;
+  moonImpact: number;
+  radiantFactor: number;
+}[] {
+  const mpsas = siteMpsas !== null && siteMpsas > 0 ? siteMpsas : MPSAS_FALLBACK;
+  return hours.map((hour, i) => {
+    const q = hourQuality(mpsas, hour, moonImpacts[i] ?? 0);
+    const rf = radiantFactors?.[i] ?? 1;
+    return {
+      time: hhmm(hour.time),
+      quality: +q.toFixed(1),
+      ranked: +(q * (0.25 + 0.75 * rf)).toFixed(1),
+      cloudCover: hour.cloudCover,
+      precipitation: hour.precipitation,
+      moonImpact: +(moonImpacts[i] ?? 0).toFixed(3),
+      radiantFactor: +rf.toFixed(3),
+    };
+  });
+}
+
+/**
  * Calcule la meilleure fenêtre d'observation d'un lieu pour la nuit.
  * `hours` et `moonImpacts` sont alignés (mêmes indices, heures locales).
  */

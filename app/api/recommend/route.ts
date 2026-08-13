@@ -13,7 +13,7 @@ import { darknessFactor, moonForNight, parisDate } from "@/lib/providers/moon";
 import { CURRENT_SHOWER } from "@/lib/events/showers";
 import { radiantState } from "@/lib/astro/radiant";
 import { lightScoreOf } from "@/lib/scoring";
-import { bestObservingWindow } from "@/lib/observation";
+import { auditHours, bestObservingWindow } from "@/lib/observation";
 import { skyRank } from "@/lib/sky-quality";
 import { auditCandidates, buildRecommendations, decide } from "@/lib/recommend";
 import { getRouteAccess, isReachable } from "@/lib/providers/routing";
@@ -242,6 +242,16 @@ export async function POST(request: Request) {
           justified: +assessed.justified.toFixed(1),
           margin: +assessed.margin.toFixed(1),
         })),
+        // Courbe horaire de la position de l'utilisateur, telle que le moteur
+        // la calcule : qualité brute, score de classement pondéré par le
+        // radiant et l'obscurité, et les entrées de chacun.
+        hourly: auditHours(
+          current.light.mpsas > 0 ? current.light.mpsas : null,
+          current.weatherHours,
+          moon.hourlyImpact,
+          radiantFactors
+        ),
+        window: current.window,
         // Tous les candidats accessibles, tels que le moteur les a évalués.
         // Identité par coordonnées : les noms de lieux dépendent d'Overpass et
         // ne sont pas stables d'une analyse à l'autre.
