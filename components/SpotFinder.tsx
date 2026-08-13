@@ -32,8 +32,13 @@ type Phase =
   | { name: "picking"; previous: RecommendResponse | null; message: string | null }
   | { name: "error"; message: string };
 
-/** Position de debug via ?pos=lat,lon — jamais stockée, lecture au clic uniquement. */
-function debugPosition(): { lat: number; lon: number } | null {
+/**
+ * Position forcée via ?pos=lat,lon, hors production seulement. Jamais stockée,
+ * lue au clic uniquement. En production, la recherche de ville rend déjà ce
+ * service sans laisser un paramètre d'URL court-circuiter la géolocalisation.
+ */
+function debugPosition(autorise: boolean): { lat: number; lon: number } | null {
+  if (!autorise) return null;
   const raw = new URLSearchParams(window.location.search).get("pos");
   if (!raw) return null;
   const [lat, lon] = raw.split(",").map(Number);
@@ -171,10 +176,13 @@ function StatusSequence({ messages }: { messages: string[] }) {
 export default function SpotFinder({
   lang,
   hint = null,
+  debugSurfaces = false,
 }: {
   lang: Lang;
   /** Nuance de contexte sous le bouton, quand l'état de l'événement en appelle une. */
   hint?: string | null;
+  /** Les aides au développement sont autorisées hors production. */
+  debugSurfaces?: boolean;
 }) {
   const t = STRINGS[lang];
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
@@ -223,7 +231,7 @@ export default function SpotFinder({
   }
 
   async function locateAndAnalyze(previous: RecommendResponse | null = null) {
-    const debug = debugPosition();
+    const debug = debugPosition(debugSurfaces);
     if (debug) {
       await analyze(debug, t.myLocation);
       return;

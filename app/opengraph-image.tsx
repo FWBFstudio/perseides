@@ -3,7 +3,16 @@ import { ImageResponse } from "next/og";
 /**
  * Image Open Graph : une affiche, pas une capture d'écran. Composition dédiée
  * au partage, générée par ImageResponse (aucune dépendance, aucun asset).
- * Fond pétrole, poussière d'étoiles, arc de globe en points cyan, typographie.
+ * Fond pétrole, poussière d'étoiles, une traînée de météore, typographie.
+ *
+ * Un arc de globe en points a été essayé puis retiré : à cette échelle il se
+ * lisait comme une trame régulière, pas comme une sphère, et il finissait par
+ * toucher le texte. Le ciel et la traînée disent le sujet plus clairement.
+ *
+ * Une seule image toute l'année. Elle porte la marque, pas l'actualité : le
+ * texte de partage suit le cycle de l'événement, l'image non. En générer une
+ * par phase multiplierait le travail sans rien apporter à qui la voit passer.
+ * Aucun mot daté ne doit donc y figurer.
  */
 
 export const alt = "Perseides. Find your place under the stars.";
@@ -23,29 +32,6 @@ function stars(count: number, seed: number) {
     r: 0.6 + next() * 1.3,
     o: 0.12 + next() * 0.5,
   }));
-}
-
-/** Arc de globe : latitudes/longitudes projetées, seule la face visible. */
-function globeDots() {
-  const dots: { x: number; y: number; o: number }[] = [];
-  const cx = 980;
-  const cy = 600;
-  const radius = 345;
-  for (let lat = -80; lat <= 80; lat += 7) {
-    const rowRadius = Math.cos((lat * Math.PI) / 180);
-    const step = 7 / Math.max(0.25, rowRadius);
-    for (let lon = -90; lon <= 90; lon += step) {
-      const x = Math.cos((lat * Math.PI) / 180) * Math.sin((lon * Math.PI) / 180);
-      const y = Math.sin((lat * Math.PI) / 180);
-      const z = Math.cos((lat * Math.PI) / 180) * Math.cos((lon * Math.PI) / 180);
-      if (z < 0.05) continue;
-      const px = cx + x * radius;
-      const py = cy - y * radius;
-      if (py > 660 || px > 1240) continue;
-      dots.push({ x: px, y: py, o: 0.16 + 0.62 * z });
-    }
-  }
-  return dots;
 }
 
 export default function Image() {
@@ -76,20 +62,25 @@ export default function Image() {
           />
         ))}
 
-        {globeDots().map((dot, i) => (
-          <div
-            key={`g${i}`}
-            style={{
-              position: "absolute",
-              left: dot.x,
-              top: dot.y,
-              width: 3.4,
-              height: 3.4,
-              borderRadius: 99,
-              background: `rgba(140, 206, 222, ${dot.o})`,
-            }}
-          />
-        ))}
+        {/* Traînée de météore : une seule, fine, en biais. Le sujet de la
+            page tient dans cette forme, sans qu'un mot ait à le dire. */}
+        {Array.from({ length: 46 }, (_, i) => {
+          const t = i / 45;
+          return (
+            <div
+              key={`m${i}`}
+              style={{
+                position: "absolute",
+                left: 250 + t * 300,
+                top: 84 + t * 118,
+                width: 2.6 - t * 1.4,
+                height: 2.6 - t * 1.4,
+                borderRadius: 99,
+                background: `rgba(206, 232, 240, ${0.62 * (1 - t) ** 1.4})`,
+              }}
+            />
+          );
+        })}
 
         <div
           style={{
@@ -120,17 +111,6 @@ export default function Image() {
             }}
           >
             Find your place under the stars.
-          </div>
-          <div
-            style={{
-              marginTop: 54,
-              fontSize: 18,
-              letterSpacing: 6,
-              textTransform: "uppercase",
-              color: "rgba(118, 135, 155, 0.85)",
-            }}
-          >
-            Dark skies · Tonight · The wishing sky
           </div>
         </div>
       </div>

@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import SpotFinder from "@/components/SpotFinder";
 import WishActions from "@/components/wishes/WishActions";
 import Footer from "@/components/Footer";
 import { pickLang, STRINGS } from "@/lib/i18n";
+import { debugSurfacesEnabled } from "@/lib/debug";
 import { CURRENT_SHOWER } from "@/lib/events/showers";
 import type { ShowerPhase } from "@/lib/events/phase";
 import { formatDay, formatNight, showerStatus } from "@/lib/events/phase";
@@ -27,27 +29,57 @@ function readTimeZone(value: string | null): string {
 
 const PHASES = ["upcoming", "rising", "peak", "fading", "ended"] as const;
 
+type Params = { searchParams: Promise<{ preview?: string }> };
+
 /**
- * Prévisualisation d'un état, dans l'esprit du `?wishDebug=` du ciel des vœux.
- * Les cinq états ne se rencontrent qu'à cinq moments de l'année : sans cela,
- * quatre d'entre eux ne seraient jamais relus avant d'être vus par quelqu'un.
- * Seul l'affichage change, jamais le moteur.
+ * État affiché : celui de l'événement, sauf prévisualisation hors production.
+ *
+ * Les cinq états ne se rencontrent qu'à cinq moments de l'année ; sans
+ * `?preview=`, quatre d'entre eux ne seraient jamais relus avant d'être vus par
+ * quelqu'un. Seul l'affichage change, jamais le moteur. Voir `lib/debug.ts`.
+ *
+ * La page et ses métadonnées passent toutes deux par ici : une description de
+ * partage qui contredirait le titre affiché serait pire que pas de description.
  */
-export default async function Home({
-  searchParams,
-}: {
-  searchParams: Promise<{ preview?: string }>;
-}) {
+async function resolve(searchParams: Params["searchParams"]) {
   const h = await headers();
   const lang = pickLang(h.get("accept-language"));
-  const t = STRINGS[lang];
-
-  const timeZone = readTimeZone(h.get("x-vercel-ip-timezone"));
-  const status = showerStatus(CURRENT_SHOWER, timeZone);
-  const demande = (await searchParams).preview;
+  const status = showerStatus(
+    CURRENT_SHOWER,
+    readTimeZone(h.get("x-vercel-ip-timezone"))
+  );
+  const demande = debugSurfacesEnabled()
+    ? (await searchParams).preview
+    : undefined;
   const phase = PHASES.includes(demande as (typeof PHASES)[number])
     ? (demande as ShowerPhase)
     : status.phase;
+  return { lang, status, phase };
+}
+
+/**
+ * Description de partage accordée à l'état de l'événement.
+ *
+ * L'image reste la même toute l'année : elle porte la marque, pas l'actualité,
+ * et en générer une par phase multiplierait le travail sans rien apporter. Seul
+ * le texte bouge. La page étant rendue à la demande, la description suit le
+ * cycle sans intervention.
+ */
+export async function generateMetadata({
+  searchParams,
+}: Params): Promise<Metadata> {
+  const { lang, phase } = await resolve(searchParams);
+  const description = STRINGS[lang].eventMeta[phase];
+  return {
+    description,
+    openGraph: { description },
+    twitter: { description },
+  };
+}
+
+export default async function Home({ searchParams }: Params) {
+  const { lang, status, phase } = await resolve(searchParams);
+  const t = STRINGS[lang];
 
   const body =
     phase === "upcoming"
@@ -101,6 +133,7 @@ export default async function Home({
           <SpotFinder
             lang={lang}
             hint={phase === "fading" ? t.eventPeakPassed : null}
+            debugSurfaces={debugSurfacesEnabled()}
           />
         </div>
       )}

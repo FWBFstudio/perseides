@@ -44,6 +44,12 @@ export interface Strings {
   eventPeakPassed: string;
   /** Ce qui reste ouvert une fois la période terminée. */
   eventEndedInvite: string;
+  /**
+   * Description de partage et de référencement, par phase. Elle dit où en est
+   * l'événement et ce que la page permet de faire : une description figée
+   * finirait par annoncer un maximum passé depuis des mois.
+   */
+  eventMeta: Record<ShowerPhase, string>;
   cta: string;
   statusLocating: string;
   statusSequence: string[];
@@ -215,6 +221,17 @@ const fr: Strings = {
   },
   eventPeakPassed: "De belles nuits restent possibles.",
   eventEndedInvite: "Le ciel des vœux, lui, reste ouvert.",
+  eventMeta: {
+    upcoming:
+      "Les Perséides arrivent. Perseides te dira où aller pour les voir, et à quelle heure regarder.",
+    rising:
+      "Les Perséides sont actives. Trouve le ciel le plus sombre autour de toi, et le meilleur moment de la nuit.",
+    peak: "C'est le maximum des Perséides. Trouve où aller ce soir, et à quelle heure regarder.",
+    fading:
+      "Le maximum est passé, les Perséides restent visibles. Trouve le ciel le plus sombre autour de toi.",
+    ended:
+      "Les Perséides 2026 sont terminées. Le ciel des vœux, lui, reste ouvert.",
+  },
   cta: "Trouver mon spot",
   statusLocating: "On te localise…",
   statusSequence: [
@@ -436,6 +453,16 @@ const en: Strings = {
   },
   eventPeakPassed: "Good nights are still possible.",
   eventEndedInvite: "The wishing sky stays open.",
+  eventMeta: {
+    upcoming:
+      "The Perseids are on their way. Perseides will tell you where to go, and when to look up.",
+    rising:
+      "The Perseids are active. Find the darkest sky around you, and the best hours of the night.",
+    peak: "The Perseids are at their peak. Find where to go tonight, and when to look up.",
+    fading:
+      "The peak has passed, the Perseids are still visible. Find the darkest sky around you.",
+    ended: "The 2026 Perseids are over. The wishing sky stays open.",
+  },
   cta: "Find my spot",
   statusLocating: "Finding you…",
   statusSequence: [

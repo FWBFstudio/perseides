@@ -20,22 +20,30 @@ const ICONS: { key: keyof typeof SOCIAL_LINKS; label: string; path: string }[] =
   },
 ];
 
-/** Ligne auteur discrète : crédit, liens sociaux, confidentialité. */
+/**
+ * Ligne auteur discrète : crédit, liens sociaux, confidentialité.
+ *
+ * Le footer tirait sa discrétion de son opacité, à 40 % du gris `muted`, ce qui
+ * le laissait à 1,6:1 sur le fond de page : illisible plutôt que discret. Il la
+ * tient désormais de sa taille, de son interlettrage et de sa place en bas de
+ * page. La couleur est pleine, à 5,4:1, et les icônes à 3,5:1, au-dessus du
+ * seuil des composants d'interface.
+ */
+const LIEN =
+  "pressable inline-flex min-h-[44px] items-center rounded px-2 text-[0.66rem] tracking-[0.12em] text-muted underline-offset-2 hover:text-foreground";
+
 export default function Footer({ lang }: { lang: Lang }) {
   const t = STRINGS[lang];
   const links = ICONS.filter((icon) => SOCIAL_LINKS[icon.key]);
 
   return (
-    <footer className="relative z-10 flex flex-wrap items-center justify-center gap-x-1 gap-y-1 pt-2 pb-1">
-      <span className="text-[0.62rem] tracking-[0.12em] text-muted/40">
+    <footer className="relative z-10 flex flex-wrap items-center justify-center gap-x-0.5 gap-y-0 pt-2 pb-1">
+      {/* Même hauteur de boîte que les liens : sans cela, un texte de 16 px
+          mêlé à des cibles de 44 px désaligne tout le rang en repli. */}
+      <span className="inline-flex min-h-[44px] items-center px-1 text-[0.66rem] tracking-[0.12em] text-muted">
         {t.madeBy} · {t.withLovable}
       </span>
-      <a
-        href={LOVABLE_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="pressable rounded px-1 py-2 text-[0.62rem] tracking-[0.12em] text-muted/50 hover:text-muted"
-      >
+      <a href={LOVABLE_URL} target="_blank" rel="noopener noreferrer" className={LIEN}>
         Lovable
       </a>
       {links.map((icon) => (
@@ -45,23 +53,17 @@ export default function Footer({ lang }: { lang: Lang }) {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={icon.label}
-          className="pressable rounded p-2 text-muted/40 hover:text-muted"
+          className="pressable inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-muted/75 hover:text-foreground"
         >
-          <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3" aria-hidden>
+          <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5" aria-hidden>
             <path d={icon.path} />
           </svg>
         </a>
       ))}
-      <Link
-        href="/how-it-works"
-        className="pressable rounded px-1.5 py-2 text-[0.62rem] tracking-[0.12em] text-muted/40 underline-offset-2 hover:text-muted"
-      >
+      <Link href="/how-it-works" className={LIEN}>
         {t.howItWorksShort}
       </Link>
-      <Link
-        href="/privacy"
-        className="pressable rounded px-1.5 py-2 text-[0.62rem] tracking-[0.12em] text-muted/40 underline-offset-2 hover:text-muted"
-      >
+      <Link href="/privacy" className={LIEN}>
         {t.privacyLink}
       </Link>
     </footer>

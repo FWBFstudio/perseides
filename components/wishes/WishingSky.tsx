@@ -53,7 +53,8 @@ const DEBUG_PLACES: Record<string, { city: string; cc: string; lat: number; lon:
   jakarta: { city: "Jakarta", cc: "ID", lat: -6.21, lon: 106.85 },
 };
 
-function debugWishes(): SkyWish[] | null {
+function debugWishes(autorise: boolean): SkyWish[] | null {
+  if (!autorise) return null;
   if (typeof window === "undefined") return null;
   const key = new URLSearchParams(window.location.search).get("wishDebug");
   if (!key) return null;
@@ -87,7 +88,14 @@ function angularDistance(
   return Math.acos(Math.max(-1, Math.min(1, d))) / toRad;
 }
 
-export default function WishingSky({ lang }: { lang: Lang }) {
+export default function WishingSky({
+  lang,
+  debugSurfaces = false,
+}: {
+  lang: Lang;
+  /** Les aides au développement sont autorisées hors production. */
+  debugSurfaces?: boolean;
+}) {
   const t = STRINGS[lang];
   const [wishes, setWishes] = useState<SkyWish[] | null>(null);
   const [centroids, setCentroids] = useState<Record<string, [number, number]>>({});
@@ -103,7 +111,7 @@ export default function WishingSky({ lang }: { lang: Lang }) {
   );
 
   useEffect(() => {
-    const forced = debugWishes();
+    const forced = debugWishes(debugSurfaces);
     if (forced) {
       fetch("/globe/country-centroids.json")
         .then((r) => r.json())
@@ -126,7 +134,7 @@ export default function WishingSky({ lang }: { lang: Lang }) {
       setWishes((feed as { wishes: SkyWish[] }).wishes ?? []);
       setCentroids(cents as Record<string, [number, number]>);
     });
-  }, []);
+  }, [debugSurfaces]);
 
   // Boucle contemplative : tout est piloté par des timers, nettoyés au démontage.
   useEffect(() => {
@@ -264,9 +272,15 @@ export default function WishingSky({ lang }: { lang: Lang }) {
                     {place}
                   </p>
                 )}
+                {/* Interligne resserré à 1,38 au lieu de 1,625 : sur un vœu
+                    d'une ligne il ne change rien, la carte respire toujours par
+                    son padding. Sur un vœu long il rend au bloc une trentaine de
+                    pixels, ce qui éloigne la carte du globe sans rien réduire.
+                    Reste assez généreux pour l'arabe et la devanagari, dont les
+                    signes débordent au-dessus et en dessous de la ligne. */}
                 <p
                   dir="auto"
-                  className="mx-auto mt-4 max-w-[24rem] text-[1.25rem] leading-relaxed font-light text-moon"
+                  className="mx-auto mt-4 max-w-[24rem] text-[1.25rem] leading-[1.38] font-light text-moon"
                 >
                   {current.text}
                 </p>
@@ -278,7 +292,7 @@ export default function WishingSky({ lang }: { lang: Lang }) {
                   <p
                     dir="ltr"
                     lang={lang}
-                    className="mx-auto mt-4 max-w-[22rem] border-t border-white/10 pt-3 text-[0.85rem] leading-relaxed text-muted"
+                    className="mx-auto mt-4 max-w-[22rem] border-t border-white/10 pt-3 text-[0.85rem] leading-[1.5] text-muted"
                   >
                     {current.translation}
                   </p>

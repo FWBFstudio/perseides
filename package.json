@@ -10,7 +10,8 @@
     "check:astro": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-astro.mjs",
     "check:engine": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-engine.mjs",
     "check:wishes": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-wishes.mjs",
-    "check:event": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-event.mjs"
+    "check:event": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-event.mjs",
+    "check:meta": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-meta.mjs"
   },
   "dependencies": {
     "next": "16.3.0",

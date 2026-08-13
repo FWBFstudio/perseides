@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import type { Metadata } from "next";
 import WishingSky from "@/components/wishes/WishingSky";
 import { pickLang } from "@/lib/i18n";
+import { debugSurfacesEnabled } from "@/lib/debug";
 
 const TITLE = "The Wishing Sky · Perseides";
 const DESCRIPTIONS = {
@@ -23,5 +24,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function SkyPage() {
   const lang = pickLang((await headers()).get("accept-language"));
-  return <WishingSky lang={lang} />;
+  return <WishingSky lang={lang} debugSurfaces={debugSurfacesEnabled()} />;
 }
