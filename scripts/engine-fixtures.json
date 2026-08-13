@@ -1,0 +1,316 @@
+[
+ {
+  "lieu": "Causse Mejean",
+  "current": {
+   "quality": 98,
+   "mpsas": 21.87
+  },
+  "candidates": [
+   {
+    "q": 98,
+    "mpsas": 21.88,
+    "km": 4
+   },
+   {
+    "q": 98,
+    "mpsas": 21.87,
+    "km": 4
+   },
+   {
+    "q": 98,
+    "mpsas": 21.85,
+    "km": 4
+   },
+   {
+    "q": 98,
+    "mpsas": 21.87,
+    "km": 4
+   },
+   {
+    "q": 98,
+    "mpsas": 21.87,
+    "km": 4
+   },
+   {
+    "q": 98,
+    "mpsas": 21.87,
+    "km": 4
+   },
+   {
+    "q": 98,
+    "mpsas": 21.88,
+    "km": 4
+   }
+  ],
+  "attendu": {
+   "decision": "stay"
+  }
+ },
+ {
+  "lieu": "Millonfosse",
+  "current": {
+   "quality": 71,
+   "mpsas": 20
+  },
+  "candidates": [
+   {
+    "q": 73,
+    "mpsas": 20.15,
+    "km": 4
+   },
+   {
+    "q": 73,
+    "mpsas": 20.12,
+    "km": 4
+   },
+   {
+    "q": 73,
+    "mpsas": 20.14,
+    "km": 4
+   },
+   {
+    "q": 73,
+    "mpsas": 20.15,
+    "km": 4
+   },
+   {
+    "q": 74,
+    "mpsas": 20.17,
+    "km": 8
+   },
+   {
+    "q": 78,
+    "mpsas": 20.46,
+    "km": 25
+   },
+   {
+    "q": 88,
+    "mpsas": 21.19,
+    "km": 50
+   }
+  ],
+  "attendu": {
+   "decision": "stay"
+  }
+ },
+ {
+  "lieu": "Crecy-la-Chapelle",
+  "current": {
+   "quality": 70,
+   "mpsas": 19.92
+  },
+  "candidates": [
+   {
+    "q": 75,
+    "mpsas": 20.27,
+    "km": 4
+   },
+   {
+    "q": 79,
+    "mpsas": 20.54,
+    "km": 8
+   },
+   {
+    "q": 83,
+    "mpsas": 20.82,
+    "km": 15
+   },
+   {
+    "q": 87,
+    "mpsas": 21.11,
+    "km": 25
+   },
+   {
+    "q": 90,
+    "mpsas": 21.29,
+    "km": 50
+   }
+  ],
+  "attendu": {
+   "decision": "move"
+  }
+ },
+ {
+  "lieu": "Somain",
+  "current": {
+   "quality": 66,
+   "mpsas": 19.66
+  },
+  "candidates": [
+   {
+    "q": 71,
+    "mpsas": 20.01,
+    "km": 4
+   },
+   {
+    "q": 71,
+    "mpsas": 20.01,
+    "km": 4
+   },
+   {
+    "q": 73,
+    "mpsas": 20.12,
+    "km": 8
+   },
+   {
+    "q": 75,
+    "mpsas": 20.26,
+    "km": 15
+   },
+   {
+    "q": 82,
+    "mpsas": 20.76,
+    "km": 25
+   },
+   {
+    "q": 88,
+    "mpsas": 21.15,
+    "km": 50
+   },
+   {
+    "q": 88,
+    "mpsas": 21.17,
+    "km": 50
+   }
+  ],
+  "attendu": {
+   "decision": "move"
+  }
+ },
+ {
+  "lieu": "Paris",
+  "current": {
+   "quality": 36,
+   "mpsas": 17.62
+  },
+  "candidates": [
+   {
+    "q": 38,
+    "mpsas": 17.72,
+    "km": 4
+   },
+   {
+    "q": 38,
+    "mpsas": 17.7,
+    "km": 4
+   },
+   {
+    "q": 38,
+    "mpsas": 17.72,
+    "km": 4
+   },
+   {
+    "q": 42,
+    "mpsas": 17.99,
+    "km": 8
+   },
+   {
+    "q": 42,
+    "mpsas": 18.01,
+    "km": 8
+   },
+   {
+    "q": 52,
+    "mpsas": 18.67,
+    "km": 15
+   },
+   {
+    "q": 52,
+    "mpsas": 18.65,
+    "km": 15
+   },
+   {
+    "q": 63,
+    "mpsas": 19.46,
+    "km": 25
+   },
+   {
+    "q": 82,
+    "mpsas": 20.75,
+    "km": 50
+   },
+   {
+    "q": 82,
+    "mpsas": 20.72,
+    "km": 50
+   }
+  ],
+  "attendu": {
+   "decision": "move"
+  }
+ },
+ {
+  "lieu": "Lille",
+  "current": {
+   "quality": 51,
+   "mpsas": 18.6
+  },
+  "candidates": [
+   {
+    "q": 57,
+    "mpsas": 19.01,
+    "km": 4
+   },
+   {
+    "q": 64,
+    "mpsas": 19.48,
+    "km": 8
+   },
+   {
+    "q": 71,
+    "mpsas": 20.03,
+    "km": 15
+   },
+   {
+    "q": 76,
+    "mpsas": 20.36,
+    "km": 25
+   },
+   {
+    "q": 84,
+    "mpsas": 20.89,
+    "km": 50
+   }
+  ],
+  "attendu": {
+   "decision": "move"
+  }
+ },
+ {
+  "lieu": "Clermont-Ferrand",
+  "current": {
+   "quality": 49,
+   "mpsas": 19.22
+  },
+  "candidates": [
+   {
+    "q": 72,
+    "mpsas": 20.38,
+    "km": 4
+   },
+   {
+    "q": 77,
+    "mpsas": 21.06,
+    "km": 8
+   },
+   {
+    "q": 87,
+    "mpsas": 21.39,
+    "km": 15
+   },
+   {
+    "q": 97,
+    "mpsas": 21.77,
+    "km": 25
+   },
+   {
+    "q": 99,
+    "mpsas": 21.9,
+    "km": 50
+   }
+  ],
+  "attendu": {
+   "decision": "move"
+  }
+ }
+]
