@@ -58,7 +58,7 @@ await check("aucun tiret cadratin dans les chaînes de l'événement", () => {
       assert.ok(!/[—–]/.test(s.eventMeta[phase]), `${lang}/${phase}`);
       assert.ok(!/[—–]/.test(s.eventTitle[phase]), `${lang}/${phase}`);
     }
-    assert.ok(!/[—–]/.test(s.eventPeakPassed));
+    assert.ok(!/[—–]/.test(s.howItWorksShort));
     assert.ok(!/[—–]/.test(s.eventEndedInvite));
   }
 });

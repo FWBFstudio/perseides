@@ -21,51 +21,77 @@ const ICONS: { key: keyof typeof SOCIAL_LINKS; label: string; path: string }[] =
 ];
 
 /**
- * Ligne auteur discrète : crédit, liens sociaux, confidentialité.
+ * Signature de bas de page : crédit, pages annexes, réseaux.
  *
  * Le footer tirait sa discrétion de son opacité, à 40 % du gris `muted`, ce qui
  * le laissait à 1,6:1 sur le fond de page : illisible plutôt que discret. Il la
- * tient désormais de sa taille, de son interlettrage et de sa place en bas de
- * page. La couleur est pleine, à 5,4:1, et les icônes à 3,5:1, au-dessus du
- * seuil des composants d'interface.
+ * tient de sa taille, de son interlettrage et de sa place en bas de page. La
+ * couleur est pleine, à 5,4:1, et les icônes au-dessus du seuil des composants.
+ *
+ * TROIS RANGS EXPLICITES, et non un seul rang qui se replie. Le repli plaçait
+ * les icônes au milieu du crédit et laissait « Confidentialité » seule en bas :
+ * l'ordre changeait avec la largeur de l'écran. Chaque rang est désormais une
+ * ligne à part, identique partout.
  */
+const RANG = "flex flex-wrap items-center justify-center";
+
 const LIEN =
-  "pressable inline-flex min-h-[44px] items-center rounded px-2 text-[0.66rem] tracking-[0.12em] text-muted underline-offset-2 hover:text-foreground";
+  "pressable inline-flex min-h-10 items-center rounded px-2 text-[0.66rem] tracking-[0.12em] text-muted underline-offset-2 hover:text-foreground";
 
 export default function Footer({ lang }: { lang: Lang }) {
   const t = STRINGS[lang];
   const links = ICONS.filter((icon) => SOCIAL_LINKS[icon.key]);
 
   return (
-    <footer className="relative z-10 flex flex-wrap items-center justify-center gap-x-0.5 gap-y-0 pt-2 pb-1">
-      {/* Même hauteur de boîte que les liens : sans cela, un texte de 16 px
-          mêlé à des cibles de 44 px désaligne tout le rang en repli. */}
-      <span className="inline-flex min-h-[44px] items-center px-1 text-[0.66rem] tracking-[0.12em] text-muted">
-        {t.madeBy} · {t.withLovable}
-      </span>
-      <a href={LOVABLE_URL} target="_blank" rel="noopener noreferrer" className={LIEN}>
-        Lovable
-      </a>
-      {links.map((icon) => (
+    <footer className="relative z-10 flex flex-col items-center pt-0.5 pb-0">
+      <div className={RANG}>
+        {/* Même hauteur de boîte que le lien qui suit : un texte plus court
+            désalignerait le rang. */}
+        <span className="inline-flex min-h-10 items-center pl-1 text-[0.66rem] tracking-[0.12em] text-muted">
+          {t.madeBy} {t.withLovable}
+        </span>
+        {/* Padding resserré : le crédit doit se lire comme une phrase, pas
+            comme deux blocs séparés par le cumul des marges. */}
         <a
-          key={icon.key}
-          href={SOCIAL_LINKS[icon.key]!}
+          href={LOVABLE_URL}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={icon.label}
-          className="pressable inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-muted/75 hover:text-foreground"
+          className={`${LIEN} px-1.5`}
         >
-          <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5" aria-hidden>
-            <path d={icon.path} />
-          </svg>
+          Lovable
         </a>
-      ))}
-      <Link href="/how-it-works" className={LIEN}>
-        {t.howItWorksShort}
-      </Link>
-      <Link href="/privacy" className={LIEN}>
-        {t.privacyLink}
-      </Link>
+      </div>
+
+      <div className={RANG}>
+        <Link href="/how-it-works" className={LIEN}>
+          {t.howItWorksShort}
+        </Link>
+        <Link href="/privacy" className={LIEN}>
+          {t.privacyLink}
+        </Link>
+      </div>
+
+      {/* Les réseaux forment leur propre rang, en bas, comme une signature.
+          La cible fait 36 × 40 : trois cibles carrées de 44 px ne peuvent pas
+          se toucher sans laisser 26 px entre les glyphes, c'est de la
+          géométrie. La largeur cède donc, jamais la hauteur, et l'aire reste à
+          2,5 fois le minimum exigé. Le glyphe grandit en compensation. */}
+      <div className={`${RANG} gap-x-0`}>
+        {links.map((icon) => (
+          <a
+            key={icon.key}
+            href={SOCIAL_LINKS[icon.key]!}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={icon.label}
+            className="pressable inline-flex h-10 w-9 items-center justify-center rounded text-muted/75 hover:text-foreground"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" className="h-[17px] w-[17px]" aria-hidden>
+              <path d={icon.path} />
+            </svg>
+          </a>
+        ))}
+      </div>
     </footer>
   );
 }

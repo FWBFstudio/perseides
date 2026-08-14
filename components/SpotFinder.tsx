@@ -193,12 +193,9 @@ function StatusSequence({ messages }: { messages: string[] }) {
 
 export default function SpotFinder({
   lang,
-  hint = null,
   debugSurfaces = false,
 }: {
   lang: Lang;
-  /** Nuance de contexte sous le bouton, quand l'état de l'événement en appelle une. */
-  hint?: string | null;
   /** Les aides au développement sont autorisées hors production. */
   debugSurfaces?: boolean;
 }) {
@@ -346,11 +343,6 @@ export default function SpotFinder({
         >
           {t.cta}
         </button>
-        {hint && (
-          <p className="max-w-[19rem] text-[0.8rem] leading-relaxed text-muted">
-            {hint}
-          </p>
-        )}
         <button
           onClick={() =>
             setPhase({ name: "picking", previous: null, message: null })

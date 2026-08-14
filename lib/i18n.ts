@@ -40,8 +40,6 @@ export interface Strings {
     fading: (fin: string) => string;
     ended: string;
   };
-  /** Nuance sous le bouton quand le maximum est derrière nous. */
-  eventPeakPassed: string;
   /** Ce qui reste ouvert une fois la période terminée. */
   eventEndedInvite: string;
   /**
@@ -219,7 +217,6 @@ const fr: Strings = {
       `Elles restent actives jusqu'au ${fin}, mais leur activité décroît.`,
     ended: "Elles reviendront en juillet prochain.",
   },
-  eventPeakPassed: "De belles nuits restent possibles.",
   eventEndedInvite: "Le ciel des vœux, lui, reste ouvert.",
   eventMeta: {
     upcoming:
@@ -266,7 +263,7 @@ const fr: Strings = {
     "Ton ciel est déjà assez bon pour observer les Perséides. Il existe plus sombre plus loin, mais le gain ne justifie pas le trajet ce soir.",
   stayLimitedBody: "Les conditions sont limitées cette nuit, et aucun déplacement analysé ne les améliore assez pour valoir le trajet.",
   howItWorksLink: "Comment Perseides choisit ce lieu ?",
-  howItWorksShort: "Comment ça marche",
+  howItWorksShort: "Comment ça marche ?",
   localCheckTitle: "Avant de faire la route",
   localCheckAction:
     "Cherche d'abord un endroit dégagé, sans lampadaire visible : c'est ce qui laisse tes yeux s'adapter à l'obscurité.",
@@ -451,7 +448,6 @@ const en: Strings = {
       `They stay active until ${fin}, though their activity is fading.`,
     ended: "They will be back next July.",
   },
-  eventPeakPassed: "Good nights are still possible.",
   eventEndedInvite: "The wishing sky stays open.",
   eventMeta: {
     upcoming:

@@ -131,11 +131,7 @@ export default async function Home({ searchParams }: Params) {
         <div className="flex-1" aria-hidden />
       ) : (
         <div className="finder-slot text-reveal relative z-10 mt-12 flex w-full flex-1 flex-col items-center [animation-delay:0.95s]">
-          <SpotFinder
-            lang={lang}
-            hint={phase === "fading" ? t.eventPeakPassed : null}
-            debugSurfaces={debugSurfacesEnabled()}
-          />
+          <SpotFinder lang={lang} debugSurfaces={debugSurfacesEnabled()} />
         </div>
       )}
 
