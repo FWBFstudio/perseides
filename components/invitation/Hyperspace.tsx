@@ -44,7 +44,7 @@ interface Etoile {
 
 const REGIMES: Record<Regime, { vitesse: number; tremble: number }> = {
   // La traversée : plein régime, c'est le moment le plus rapide.
-  arriving: { vitesse: 1.5, tremble: 1 },
+  arriving: { vitesse: 2.8, tremble: 1 },
   /**
    * Tenue. On reste EN vol : le fond continue de filer, un peu moins vite.
    * Une première version le calmait presque à l'arrêt, et l'immersion tombait
@@ -53,7 +53,7 @@ const REGIMES: Record<Regime, { vitesse: number; tremble: number }> = {
    */
   held: { vitesse: 0.62, tremble: 0.34 },
   // L'envoi : une poussée franche, puis le fond s'éteint avec la scène.
-  leaving: { vitesse: 2.1, tremble: 1.4 },
+  leaving: { vitesse: 7.5, tremble: 1.5 },
   still: { vitesse: 0, tremble: 0 },
 };
 
@@ -66,7 +66,10 @@ export default function Hyperspace({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const vise = useRef(REGIMES.arriving);
-  const courant = useRef({ vitesse: 0, tremble: 0 });
+  // On entre déjà lancé. Partir de zéro imposait une demi-seconde de montée
+  // molle avant que le tunnel n'existe, et c'est précisément la seconde où la
+  // carte traverse l'écran.
+  const courant = useRef({ vitesse: REGIMES.arriving.vitesse, tremble: 0.7 });
 
   useEffect(() => {
     vise.current = REGIMES[reducedMotion ? "still" : regime];
@@ -122,9 +125,14 @@ export default function Hyperspace({
       dernier = maintenant;
       horloge += dt;
 
-      // Le régime se rejoint progressivement : un changement sec se verrait
-      // comme une coupure de montage.
-      const k = 1 - Math.exp(-3.2 * dt);
+      /**
+       * Convergence asymétrique. Une accélération se prend d'un coup, un
+       * retour au calme se laisse venir : c'est vrai d'un moteur comme d'un
+       * regard. La même constante dans les deux sens rendait l'envoi mou au
+       * moment où il devait pousser.
+       */
+      const monte = vise.current.vitesse > courant.current.vitesse;
+      const k = 1 - Math.exp(-(monte ? 11 : 3.2) * dt);
       courant.current.vitesse +=
         (vise.current.vitesse - courant.current.vitesse) * k;
       courant.current.tremble +=

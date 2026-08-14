@@ -29,8 +29,18 @@
   will-change: transform;
 }
 
-.inv-scene[data-leaving="true"] .inv-hyperspace {
-  animation: inv-hyper-out 700ms ease-in forwards;
+/**
+ * À l'envoi, le fond ne s'éteint pas tout de suite : il pousse d'abord. Le
+ * court retard laisse voir le coup d'accélérateur, sans quoi on ne verrait
+ * qu'une disparition et le geste perdrait sa raison d'être.
+ */
+.inv-scene[data-phase="outgoing"] .inv-hyperspace {
+  animation: inv-hyper-out 620ms ease-in 180ms forwards;
+}
+
+/* Fermeture sans envoi : rien ne pousse, le fond retombe simplement. */
+.inv-scene[data-phase="dismissing"] .inv-hyperspace {
+  animation: inv-hyper-out 380ms ease-out forwards;
 }
 
 @keyframes inv-hyper-in {
