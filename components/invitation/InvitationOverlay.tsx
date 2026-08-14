@@ -7,6 +7,11 @@ import InvitationCard, {
   type CardStrings,
   type InvitationData,
 } from "@/components/invitation/InvitationCard";
+import {
+  hapticArrival,
+  hapticSend,
+  hapticStop,
+} from "@/lib/invitation/haptics";
 import "@/components/invitation/invitation.css";
 
 /**
@@ -67,6 +72,9 @@ export default function InvitationOverlay({
   // La carte se pose : on passe en tenue, le vol ne doit plus rejouer.
   useEffect(() => {
     if (phase !== "incoming") return;
+    // Le grondement part avec la traversée, pas avant : la main et l'œil
+    // doivent recevoir la même information au même instant.
+    if (!reducedMotion) hapticArrival();
     const d = reducedMotion ? 260 : DUREE.incoming;
     const id = setTimeout(() => setPhase("held"), d);
     return () => clearTimeout(id);
@@ -76,6 +84,11 @@ export default function InvitationOverlay({
     (sortie: "outgoing" | "dismissing") => {
       if (phase === "outgoing" || phase === "dismissing") return;
       setPhase(sortie);
+      if (!reducedMotion) {
+        // Un envoi se sent ; une fermeture, non. Rien n'est parti.
+        if (sortie === "outgoing") hapticSend();
+        else hapticStop();
+      }
       const d = reducedMotion ? 260 : DUREE[sortie];
       minuteur.current = setTimeout(() => {
         if (sortie === "outgoing") onSent?.();

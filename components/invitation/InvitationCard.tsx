@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import CardSky, { type SkyPoint } from "@/components/invitation/CardSky";
+import { hapticFlip } from "@/lib/invitation/haptics";
 
 /**
  * LA CARTE. Un objet qu'on tient, pas un panneau qu'on lit.
@@ -168,9 +169,10 @@ export default function InvitationCard({
   }, [reducedMotion]);
 
   const retourner = useCallback(() => {
+    if (!reducedMotion) hapticFlip();
     setHintSeen(true);
     setFlipped((v) => !v);
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <div className="inv-stage">

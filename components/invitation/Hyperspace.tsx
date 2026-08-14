@@ -28,9 +28,9 @@ export type Regime = "arriving" | "held" | "leaving" | "still";
  * se referme et concurrence la carte. Le compte s'adapte à la surface pour
  * qu'un grand écran ne soit pas plus vide qu'un téléphone.
  */
-const DENSITE = 0.00055;
-const NB_MIN = 260;
-const NB_MAX = 620;
+const DENSITE = 0.0016;
+const NB_MIN = 700;
+const NB_MAX = 1500;
 /** Profondeur du volume traversé. Une étoile réapparaît au fond en sortant. */
 const Z_MAX = 1;
 
@@ -43,12 +43,17 @@ interface Etoile {
 }
 
 const REGIMES: Record<Regime, { vitesse: number; tremble: number }> = {
-  // La traversée : le fond emmène le regard vers nous.
-  arriving: { vitesse: 1, tremble: 1 },
-  // Tenue : presque immobile. Un souffle, pas un moteur.
-  held: { vitesse: 0.075, tremble: 0.16 },
-  // L'envoi : le fond repart, plus fort qu'à l'arrivée.
-  leaving: { vitesse: 1.35, tremble: 1.25 },
+  // La traversée : plein régime, c'est le moment le plus rapide.
+  arriving: { vitesse: 1.5, tremble: 1 },
+  /**
+   * Tenue. On reste EN vol : le fond continue de filer, un peu moins vite.
+   * Une première version le calmait presque à l'arrêt, et l'immersion tombait
+   * avec lui : c'est pendant qu'on regarde la carte qu'on doit se sentir
+   * emporté, pas seulement pendant la seconde où elle arrive.
+   */
+  held: { vitesse: 0.62, tremble: 0.34 },
+  // L'envoi : une poussée franche, puis le fond s'éteint avec la scène.
+  leaving: { vitesse: 2.1, tremble: 1.4 },
   still: { vitesse: 0, tremble: 0 },
 };
 
@@ -132,6 +137,24 @@ export default function Hyperspace({
 
       ctx.clearRect(0, 0, w, h);
 
+      /**
+       * LUEUR CENTRALE. Le point vers lequel tout converge. Sans elle, les
+       * traits semblent naître de nulle part ; avec elle, on regarde un
+       * tunnel. Elle suit la vitesse pour disparaître quand tout s'arrête.
+       */
+      if (v > 0.08) {
+        const halo = ctx.createRadialGradient(
+          cx, cy, 0,
+          cx, cy, Math.min(w, h) * (0.14 + v * 0.1)
+        );
+        const force = Math.min(0.5, v * 0.26);
+        halo.addColorStop(0, `rgba(198, 234, 255, ${force.toFixed(3)})`);
+        halo.addColorStop(0.42, `rgba(96, 168, 224, ${(force * 0.3).toFixed(3)})`);
+        halo.addColorStop(1, "rgba(40, 92, 150, 0)");
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, w, h);
+      }
+
       for (const e of etoiles) {
         const zAvant = e.z;
         e.z -= v * dt * 0.55;
@@ -145,8 +168,18 @@ export default function Hyperspace({
           sx: cx + (e.x * focale) / z,
           sy: cy + (e.y * focale) / z,
         });
-        const a = projeter(zAvant);
+
+        /**
+         * LONGUEUR DE TRAÎNÉE. Le segment entre deux images consécutives ne
+         * fait que quelques pixels : on obtenait des points, pas des traits.
+         * La traînée se dessine donc depuis une profondeur en arrière du point
+         * courant, proportionnelle à la vitesse. C'est ce qui donne les longues
+         * lignes qui partent du point de fuite.
+         */
+        const etirement = 1 + v * 0.42;
+        const a = projeter(Math.min(Z_MAX, e.z * etirement));
         const b = projeter(e.z);
+        void zAvant;
 
         // Hors cadre : inutile de peindre, et inutile de tester finement.
         if (b.sx < -60 || b.sx > w + 60 || b.sy < -60 || b.sy > h + 60) continue;
@@ -154,13 +187,39 @@ export default function Hyperspace({
         const proximite = 1 - e.z / Z_MAX;
         // Le battement propre à chaque étoile évite une nappe uniforme.
         const scintille = 0.82 + 0.18 * Math.sin(horloge * 2.1 + e.phase);
-        const alpha = Math.min(0.95, (0.14 + proximite * 0.78) * scintille);
+        const alpha = Math.min(1, (0.2 + proximite * 0.95) * scintille);
 
         if (v > 0.12) {
-          // En vitesse, l'étoile devient un segment : c'est l'allongement qui
-          // dit le mouvement, bien plus que le déplacement lui-même.
-          ctx.strokeStyle = `rgba(198, 226, 240, ${alpha.toFixed(3)})`;
-          ctx.lineWidth = 0.6 + proximite * 1.5;
+          /**
+           * Un dégradé par trait et par image, c'est jusqu'à quinze cents
+           * objets créés soixante fois par seconde. Seules les traînées
+           * proches, celles qu'on regarde vraiment, le méritent : les
+           * lointaines sont fines et sombres, une couleur unie y est
+           * indiscernable et coûte une allocation de moins.
+           */
+          if (proximite < 0.4) {
+            ctx.strokeStyle = `rgba(150, 205, 240, ${(alpha * 0.6).toFixed(3)})`;
+            ctx.lineWidth = 0.8 + proximite * 3;
+            ctx.beginPath();
+            ctx.moveTo(a.sx, a.sy);
+            ctx.lineTo(b.sx, b.sy);
+            ctx.stroke();
+            continue;
+          }
+
+          // Un dégradé le long du trait : éteint côté point de fuite, vif à la
+          // tête. Une ligne d'opacité constante se lit comme un rayon dessiné,
+          // pas comme quelque chose qui file.
+          const trait = ctx.createLinearGradient(a.sx, a.sy, b.sx, b.sy);
+          // Bleu profond côté point de fuite, cyan au corps, presque blanc à
+          // la tête : c'est cette montée en température qui fait la vitesse.
+          trait.addColorStop(0, "rgba(84, 150, 214, 0)");
+          trait.addColorStop(0.42, `rgba(116, 186, 232, ${(alpha * 0.42).toFixed(3)})`);
+          trait.addColorStop(0.86, `rgba(178, 226, 248, ${(alpha * 0.92).toFixed(3)})`);
+          trait.addColorStop(1, `rgba(236, 250, 255, ${alpha.toFixed(3)})`);
+          ctx.strokeStyle = trait;
+          ctx.lineWidth = 0.8 + proximite * 3;
+          ctx.lineCap = "round";
           ctx.beginPath();
           ctx.moveTo(a.sx, a.sy);
           ctx.lineTo(b.sx, b.sy);
