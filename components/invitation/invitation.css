@@ -1,0 +1,437 @@
+/**
+ * STAR INVITATION — système de mouvement.
+ *
+ * Une carte n'est pas une fenêtre modale : elle arrive du ciel, se laisse
+ * tenir, puis repart. Trois moments, trois intentions distinctes.
+ *
+ * ENTRÉE : quelque chose vient vers nous. Vitesse, puis silence.
+ * TENUE  : l'objet a une masse. Il suit la main, il revient à son axe.
+ * SORTIE : nous l'envoyons. Plus rapide, plus sec, il quitte le cadre.
+ *
+ * L'asymétrie entre l'entrée et la sortie est le sujet : elle porte le sens du
+ * geste. Une sortie qui rejouerait l'entrée à l'envers donnerait l'impression
+ * de fermer une fenêtre.
+ *
+ * Tout est en `transform`, `opacity` et `filter` : rien qui déclenche une mise
+ * en page, donc rien qui sorte du compositeur.
+ */
+
+.inv-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem
+    max(1.5rem, env(safe-area-inset-bottom));
+  /* La scène ne défile pas : l'écran d'origine reste derrière, immobile. */
+  overscroll-behavior: contain;
+}
+
+/**
+ * L'écran précédent reste reconnaissable. Il s'assombrit et se tait, il ne
+ * disparaît pas : la carte doit sembler extraite de cet univers, pas posée
+ * par-dessus un autre.
+ */
+.inv-veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    120% 80% at 50% 60%,
+    rgba(4, 9, 15, 0.72) 0%,
+    rgba(4, 9, 15, 0.9) 100%
+  );
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  animation: inv-veil-in 420ms var(--ease-out-strong) forwards;
+}
+
+.inv-scene[data-leaving="true"] .inv-veil {
+  animation: inv-veil-out 620ms ease-in forwards;
+}
+
+@keyframes inv-veil-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes inv-veil-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Trajectoire                                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Le vol et la tenue sont portés par deux éléments distincts. Mélanger la
+ * trajectoire et l'inclinaison sur la même transform rendrait l'une
+ * dépendante de l'autre, et le tilt hériterait du flou de la traversée.
+ */
+.inv-flight {
+  position: relative;
+  transform-origin: 50% 50%;
+  will-change: transform, filter, opacity;
+}
+
+.inv-scene[data-phase="incoming"] .inv-flight {
+  animation: inv-arrive 1180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/**
+ * ENTRÉE. Une lueur naît sous le cadre, traverse, ralentit, se pose.
+ * Le flou et l'échelle disent la vitesse ; ils s'éteignent avant l'arrêt, pour
+ * que l'objet soit net au moment où il devient regardable.
+ */
+@keyframes inv-arrive {
+  0% {
+    transform: translate3d(6vw, 118vh, 0) scale(0.62) rotate(7deg);
+    filter: blur(7px);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  46% {
+    filter: blur(3.5px);
+  }
+  72% {
+    transform: translate3d(0, -2.2vh, 0) scale(1.015) rotate(-0.6deg);
+    filter: blur(0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    filter: blur(0);
+    opacity: 1;
+  }
+}
+
+/**
+ * SORTIE. Une retenue, une détente, puis le départ. L'accélération est franche
+ * et la carte rétrécit en montant : elle s'éloigne autant qu'elle s'en va.
+ */
+.inv-scene[data-phase="outgoing"] .inv-flight {
+  animation: inv-send 760ms cubic-bezier(0.7, 0, 0.84, 0) forwards;
+}
+
+@keyframes inv-send {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+    opacity: 1;
+  }
+  14% {
+    transform: translate3d(0, 2.4vh, 0) scale(0.985);
+    filter: blur(0);
+  }
+  100% {
+    transform: translate3d(-3vw, -130vh, 0) scale(0.34) rotate(-4deg);
+    filter: blur(9px);
+    opacity: 0;
+  }
+}
+
+/* Fermeture sans partage : la carte redescend, sans traînée ni élan. */
+.inv-scene[data-phase="dismissing"] .inv-flight {
+  animation: inv-dismiss 420ms ease-in forwards;
+}
+
+@keyframes inv-dismiss {
+  to {
+    transform: translate3d(0, 7vh, 0) scale(0.94);
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Traînée                                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Même grammaire que le météore de la page d'accueil : un dégradé qui s'éteint
+ * et rien d'autre. La traînée suit la carte au lieu de la précéder, et vit
+ * moins longtemps que le vol : elle disparaît avant l'arrêt.
+ */
+.inv-trail {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 2px;
+  height: 46vh;
+  margin-bottom: -2vh;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    to top,
+    rgba(191, 226, 236, 0.55),
+    rgba(191, 226, 236, 0)
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+.inv-scene[data-phase="incoming"] .inv-trail {
+  animation: inv-trail-arrive 760ms ease-out forwards;
+}
+
+@keyframes inv-trail-arrive {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scaleY(0.2);
+  }
+  22% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) scaleY(1);
+  }
+}
+
+/* À l'envoi, la traînée est au-dessous : elle est ce que la carte laisse. */
+.inv-scene[data-phase="outgoing"] .inv-trail {
+  bottom: auto;
+  top: 100%;
+  margin: -2vh 0 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(191, 226, 236, 0.62),
+    rgba(191, 226, 236, 0)
+  );
+  animation: inv-trail-send 700ms ease-in forwards;
+}
+
+@keyframes inv-trail-send {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scaleY(0.15);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) scaleY(1.6);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* La carte                                                            */
+/* ------------------------------------------------------------------ */
+
+.inv-stage {
+  perspective: 1100px;
+  perspective-origin: 50% 50%;
+}
+
+/**
+ * Deux faces d'un même objet, dos à dos. Le retournement est une rotation de
+ * l'objet, jamais un fondu entre deux composants : c'est ce qui fait qu'on
+ * croit à une matière plutôt qu'à un changement d'écran.
+ *
+ * `--tilt-x` et `--tilt-y` sont écrits par le pointeur, `--flip` par le
+ * retournement. Les trois se composent dans une seule transform.
+ */
+.inv-card {
+  position: relative;
+  width: min(19.5rem, 78vw);
+  aspect-ratio: 0.66;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(calc(var(--tilt-y, 0deg) + var(--flip, 0deg)));
+  transition: transform 900ms cubic-bezier(0.2, 0.9, 0.24, 1);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* Pendant que le doigt guide, aucune transition : elle retarderait la main. */
+.inv-card[data-guided="true"] {
+  transition: none;
+}
+
+.inv-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  padding: 1.5rem 1.35rem;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 50% 8%, rgba(24, 45, 66, 0.55), transparent 62%),
+    linear-gradient(168deg, #0a1420 0%, #060d16 52%, #04090f 100%);
+  border: 1px solid rgba(127, 214, 226, 0.16);
+  box-shadow:
+    0 28px 70px -28px rgba(0, 0, 0, 0.9),
+    0 0 90px -30px rgba(127, 214, 226, 0.28);
+}
+
+.inv-face--back {
+  transform: rotateY(180deg);
+}
+
+/**
+ * LUMIÈRE. Une seule tache douce qui suit l'inclinaison. Elle révèle la
+ * surface et rien de plus : dès qu'on la remarque en tant qu'effet, elle est
+ * trop forte. D'où une opacité qui plafonne très bas.
+ */
+.inv-sheen {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background: radial-gradient(
+    46% 46% at calc(50% + var(--sheen-x, 0%) * 1) calc(50% + var(--sheen-y, 0%) * 1),
+    rgba(214, 240, 246, 0.14),
+    rgba(214, 240, 246, 0.04) 44%,
+    transparent 70%
+  );
+  opacity: var(--sheen-strength, 0);
+  transition: opacity 420ms ease-out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Le point du rendez-vous                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Seule animation interne de la carte. Elle respire lentement : c'est un
+ * signal de présence, pas un clignotant.
+ */
+.inv-pulse {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(210, 245, 252, 0.95);
+  box-shadow: 0 0 10px 2px rgba(127, 214, 226, 0.7);
+  transform: translate(-50%, -50%);
+  animation: inv-pulse 4.6s ease-in-out infinite;
+}
+
+.inv-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 1px solid rgba(127, 214, 226, 0.35);
+  animation: inv-halo 4.6s ease-in-out infinite;
+}
+
+@keyframes inv-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes inv-halo {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.86);
+  }
+  50% {
+    opacity: 0.12;
+    transform: scale(1.32);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Invite au retournement                                              */
+/* ------------------------------------------------------------------ */
+
+.inv-hint {
+  opacity: 0;
+  animation: inv-hint-in 700ms ease-out 1400ms forwards;
+}
+
+.inv-hint[data-seen="true"] {
+  animation: inv-hint-out 320ms ease-in forwards;
+}
+
+@keyframes inv-hint-in {
+  to {
+    opacity: 0.75;
+  }
+}
+@keyframes inv-hint-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Mouvement réduit                                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Pas une version dégradée : la même chose, sans trajectoire ni flou. La carte
+ * apparaît et disparaît en douceur, le retournement reste une rotation parce
+ * qu'il porte le sens de l'objet, mais il est court. Le pointeur n'incline
+ * plus rien : le tilt est un mouvement continu, et c'est précisément ce qui
+ * est demandé en moins.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .inv-scene[data-phase="incoming"] .inv-flight,
+  .inv-scene[data-phase="outgoing"] .inv-flight,
+  .inv-scene[data-phase="dismissing"] .inv-flight {
+    animation-duration: 260ms;
+    animation-timing-function: ease-out;
+  }
+
+  @keyframes inv-arrive {
+    from {
+      opacity: 0;
+      transform: none;
+      filter: none;
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+
+  @keyframes inv-send {
+    from {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+    to {
+      opacity: 0;
+      transform: none;
+      filter: none;
+    }
+  }
+
+  @keyframes inv-dismiss {
+    to {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  .inv-trail {
+    display: none;
+  }
+
+  .inv-card {
+    transition-duration: 320ms;
+  }
+
+  .inv-pulse,
+  .inv-pulse::after {
+    animation: none;
+  }
+
+  .inv-hint {
+    animation-delay: 400ms;
+  }
+}
