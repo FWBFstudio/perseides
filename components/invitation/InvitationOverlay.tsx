@@ -28,8 +28,15 @@ import "@/components/invitation/invitation.css";
 
 type Phase = "incoming" | "held" | "outgoing" | "dismissing";
 
-/** Durées calées sur les animations de `invitation.css`. */
-const DUREE = { incoming: 1180, outgoing: 760, dismissing: 420 } as const;
+/**
+ * Durées calées sur `invitation.css`. Elles doivent y rester fidèles : plus
+ * courtes, la scène se démonterait au milieu d'un mouvement.
+ *
+ * La sortie dure plus longtemps que le vol de la carte : celle-ci quitte le
+ * cadre en 760 ms, puis le fond continue de pousser et met encore près d'une
+ * demi-seconde à s'éteindre.
+ */
+const DUREE = { incoming: 1280, outgoing: 1180, dismissing: 420 } as const;
 
 /** Le fond suit la scène : la fermeture sans envoi retombe, elle ne s'élance pas. */
 function regimeDuFond(phase: Phase): Regime {
