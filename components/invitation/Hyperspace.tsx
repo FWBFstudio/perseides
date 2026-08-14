@@ -42,17 +42,24 @@ interface Etoile {
   phase: number;
 }
 
+/**
+ * Le vol a deux régimes, et un seul plateau.
+ *
+ * On entre déjà en mouvement, puis on accélère jusqu'à une vitesse de
+ * croisière, et on y reste : le fond ne se calme jamais tant que la carte est
+ * là. Une version précédente retombait presque à l'arrêt une fois la carte
+ * posée, ce qui coupait l'immersion au moment même où on regarde l'objet.
+ *
+ * L'envoi ouvre le second régime : nettement plus vite, et pour toute la durée
+ * du départ.
+ */
+const VITESSE_INITIALE = 0.9;
+
 const REGIMES: Record<Regime, { vitesse: number; tremble: number }> = {
-  // La traversée : plein régime, c'est le moment le plus rapide.
-  arriving: { vitesse: 2.8, tremble: 1 },
-  /**
-   * Tenue. On reste EN vol : le fond continue de filer, un peu moins vite.
-   * Une première version le calmait presque à l'arrêt, et l'immersion tombait
-   * avec lui : c'est pendant qu'on regarde la carte qu'on doit se sentir
-   * emporté, pas seulement pendant la seconde où elle arrive.
-   */
-  held: { vitesse: 0.62, tremble: 0.34 },
-  // L'envoi : une poussée franche, puis le fond s'éteint avec la scène.
+  // La traversée et la tenue partagent le même plateau : rien ne ralentit.
+  arriving: { vitesse: 2.3, tremble: 0.72 },
+  held: { vitesse: 2.3, tremble: 0.72 },
+  // L'envoi : on pousse, et on tient la poussée jusqu'au bout.
   leaving: { vitesse: 7.5, tremble: 1.5 },
   still: { vitesse: 0, tremble: 0 },
 };
@@ -66,10 +73,9 @@ export default function Hyperspace({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const vise = useRef(REGIMES.arriving);
-  // On entre déjà lancé. Partir de zéro imposait une demi-seconde de montée
-  // molle avant que le tunnel n'existe, et c'est précisément la seconde où la
-  // carte traverse l'écran.
-  const courant = useRef({ vitesse: REGIMES.arriving.vitesse, tremble: 0.7 });
+  // On entre en mouvement, pas à l'arrêt : le tunnel existe dès la première
+  // image, et l'accélération se voit ensuite.
+  const courant = useRef({ vitesse: VITESSE_INITIALE, tremble: 0.5 });
 
   useEffect(() => {
     vise.current = REGIMES[reducedMotion ? "still" : regime];
@@ -126,13 +132,14 @@ export default function Hyperspace({
       horloge += dt;
 
       /**
-       * Convergence asymétrique. Une accélération se prend d'un coup, un
-       * retour au calme se laisse venir : c'est vrai d'un moteur comme d'un
-       * regard. La même constante dans les deux sens rendait l'envoi mou au
-       * moment où il devait pousser.
+       * Deux rythmes de montée. Vers la croisière, l'accélération doit se
+       * VOIR : trop vive, on ne perçoit plus qu'une vitesse constante et le
+       * décollage disparaît. Vers la poussée d'envoi, au contraire, elle doit
+       * se prendre d'un coup. Le retour au calme, lui, se laisse venir.
        */
       const monte = vise.current.vitesse > courant.current.vitesse;
-      const k = 1 - Math.exp(-(monte ? 11 : 3.2) * dt);
+      const rapide = vise.current.vitesse >= REGIMES.leaving.vitesse;
+      const k = 1 - Math.exp(-(monte ? (rapide ? 9 : 1.5) : 3.2) * dt);
       courant.current.vitesse +=
         (vise.current.vitesse - courant.current.vitesse) * k;
       courant.current.tremble +=

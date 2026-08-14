@@ -30,17 +30,18 @@
 }
 
 /**
- * À l'envoi, le fond ne s'éteint pas tout de suite : il pousse d'abord. Le
- * court retard laisse voir le coup d'accélérateur, sans quoi on ne verrait
- * qu'une disparition et le geste perdrait sa raison d'être.
+ * À l'envoi, le fond POUSSE PENDANT TOUT LE DÉPART. Il ne commence à
+ * s'éteindre qu'une fois la carte hors du cadre : la sortie dure 760 ms, et
+ * l'extinction n'occupe que les dernières. Éteindre plus tôt revenait à
+ * couper le moteur au décollage.
  */
 .inv-scene[data-phase="outgoing"] .inv-hyperspace {
-  animation: inv-hyper-out 620ms ease-in 180ms forwards;
+  animation: inv-hyper-out 200ms ease-in 570ms both;
 }
 
 /* Fermeture sans envoi : rien ne pousse, le fond retombe simplement. */
 .inv-scene[data-phase="dismissing"] .inv-hyperspace {
-  animation: inv-hyper-out 380ms ease-out forwards;
+  animation: inv-hyper-out 380ms ease-out both;
 }
 
 @keyframes inv-hyper-in {
@@ -48,7 +49,16 @@
     opacity: 1;
   }
 }
+/**
+ * Le point de départ est explicite. Avec un délai, l'animation ne s'applique
+ * pas encore pendant l'attente : l'élément revient alors à sa valeur de base,
+ * `opacity: 0`, et le fond disparaissait au moment précis où il devait
+ * pousser. `both` étend le premier état à la phase d'attente.
+ */
 @keyframes inv-hyper-out {
+  from {
+    opacity: 1;
+  }
   to {
     opacity: 0;
   }
