@@ -32,6 +32,8 @@ export interface InvitationData {
 
 export interface CardStrings {
   kicker: string;
+  /** La phrase qui dit pourquoi on sort, et non ce qu'on va mesurer. */
+  poetic: string;
   place: string;
   moment: string;
   event: string;
@@ -42,9 +44,16 @@ export interface CardStrings {
 }
 
 /** Amplitude du tilt, en degrés. Au-delà, l'objet devient un jouet. */
-const TILT_MAX = 7.5;
-/** Convergence par seconde, comme le globe : jamais un pas fixe par image. */
-const EASE_PER_SECOND = 9;
+const TILT_MAX = 12;
+/**
+ * RESSORT. Une convergence exponentielle rejoint sa cible sans jamais la
+ * dépasser : la carte suivait la main, mais ne pesait rien. Un ressort amorti
+ * dépasse légèrement puis revient, et c'est ce dépassement qu'on lit comme une
+ * masse. La raideur donne la nervosité, l'amortissement le nombre
+ * d'oscillations : en dessous de 1, le mouvement rebondit avant de se poser.
+ */
+const RAIDEUR = 150;
+const AMORTISSEMENT = 13;
 
 /** L'inclinaison ne dépasse jamais l'amplitude choisie, même en bord d'écran. */
 const clamp = (v: number) => Math.max(-TILT_MAX, Math.min(TILT_MAX, v));
@@ -66,6 +75,7 @@ export default function InvitationCard({
   // est ce qui donne à la carte son poids.
   const cible = useRef({ x: 0, y: 0 });
   const courant = useRef({ x: 0, y: 0 });
+  const vitesse = useRef({ x: 0, y: 0 });
   const frame = useRef(0);
 
   /**
@@ -117,20 +127,32 @@ export default function InvitationCard({
     let dernier = performance.now();
 
     const boucle = (maintenant: number) => {
-      const dt = Math.min((maintenant - dernier) / 1000, 0.05);
+      const dt = Math.min((maintenant - dernier) / 1000, 0.032);
       dernier = maintenant;
-      const k = 1 - Math.exp(-EASE_PER_SECOND * dt);
-      courant.current.x += (cible.current.x - courant.current.x) * k;
-      courant.current.y += (cible.current.y - courant.current.y) * k;
+
+      // Accélération vers la cible, freinée par la vitesse acquise.
+      for (const axe of ["x", "y"] as const) {
+        const ecart = cible.current[axe] - courant.current[axe];
+        vitesse.current[axe] +=
+          (ecart * RAIDEUR - vitesse.current[axe] * AMORTISSEMENT) * dt;
+        courant.current[axe] += vitesse.current[axe] * dt;
+      }
 
       const el = card.current;
       if (el) {
-        el.style.setProperty("--tilt-x", `${courant.current.x.toFixed(2)}deg`);
-        el.style.setProperty("--tilt-y", `${courant.current.y.toFixed(2)}deg`);
+        const { x, y } = courant.current;
+        el.style.setProperty("--tilt-x", `${x.toFixed(2)}deg`);
+        el.style.setProperty("--tilt-y", `${y.toFixed(2)}deg`);
         // La lumière naît de l'inclinaison, elle ne suit pas le curseur : une
         // tache qui colle au doigt se lit comme un effet, pas comme une surface.
-        el.style.setProperty("--sheen-x", `${(-courant.current.y * 3.4).toFixed(1)}%`);
-        el.style.setProperty("--sheen-y", `${(courant.current.x * 3.4).toFixed(1)}%`);
+        el.style.setProperty("--sheen-x", `${(-y * 3.6).toFixed(1)}%`);
+        el.style.setProperty("--sheen-y", `${(x * 3.6).toFixed(1)}%`);
+        // La bande de reflet balaie la surface dans le sens de l'inclinaison,
+        // et sa force suit l'amplitude : à plat, la carte est mate.
+        const amplitude = Math.min(1, Math.hypot(x, y) / TILT_MAX);
+        el.style.setProperty("--gloss-angle", `${(105 + y * 3.2).toFixed(1)}deg`);
+        el.style.setProperty("--gloss-shift", `${(y * 3.4).toFixed(1)}%`);
+        el.style.setProperty("--gloss-strength", amplitude.toFixed(3));
       }
       frame.current = requestAnimationFrame(boucle);
     };
@@ -173,11 +195,17 @@ export default function InvitationCard({
             d'écran énoncerait le recto et le verso à la suite. */}
         <div className="inv-face" inert={flipped}>
           <span className="inv-sheen" aria-hidden />
+          <span className="inv-gloss" aria-hidden />
+          {/* « Rendez-vous » et la suite ne font qu'une phrase : elles se
+              tiennent serrées, sinon on lit une étiquette puis un titre. */}
           <p className="text-[0.62rem] tracking-[0.32em] text-accent/70 uppercase">
             {t.kicker}
           </p>
-          <p className="mt-2 text-[1.42rem] leading-[1.2] font-light text-moon">
+          <p className="mt-0.5 text-[1.42rem] leading-[1.12] font-light text-moon">
             {data.subtitle}
+          </p>
+          <p className="mt-3 text-[0.78rem] leading-snug text-muted italic">
+            {t.poetic}
           </p>
           <CardSky point={data.point} />
           <p
@@ -191,10 +219,11 @@ export default function InvitationCard({
 
         <div className="inv-face inv-face--back" inert={!flipped}>
           <span className="inv-sheen" aria-hidden />
+          <span className="inv-gloss" aria-hidden />
           <p className="text-[0.62rem] tracking-[0.32em] text-accent/70 uppercase">
             {t.kicker}
           </p>
-          <p className="mt-1.5 text-[1.06rem] leading-snug font-light text-moon">
+          <p className="mt-0.5 text-[1.06rem] leading-[1.15] font-light text-moon">
             {data.subtitle}
           </p>
 

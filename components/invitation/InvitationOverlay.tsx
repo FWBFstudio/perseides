@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Hyperspace, { type Regime } from "@/components/invitation/Hyperspace";
 import InvitationCard, {
   type CardStrings,
   type InvitationData,
@@ -24,6 +25,14 @@ type Phase = "incoming" | "held" | "outgoing" | "dismissing";
 
 /** Durées calées sur les animations de `invitation.css`. */
 const DUREE = { incoming: 1180, outgoing: 760, dismissing: 420 } as const;
+
+/** Le fond suit la scène : la fermeture sans envoi retombe, elle ne s'élance pas. */
+function regimeDuFond(phase: Phase): Regime {
+  if (phase === "incoming") return "arriving";
+  if (phase === "outgoing") return "leaving";
+  if (phase === "dismissing") return "still";
+  return "held";
+}
 
 export interface OverlayStrings extends CardStrings {
   send: string;
@@ -118,6 +127,11 @@ export default function InvitationOverlay({
         aria-label={t.close}
         onClick={() => partir("dismissing")}
       />
+
+      {/* Le fond raconte la même chose que la carte, un cran plus bas : il
+          emmène le regard pendant la traversée, se calme pendant la tenue,
+          et repart à l'envoi. */}
+      <Hyperspace regime={regimeDuFond(phase)} reducedMotion={reducedMotion} />
 
       <div className="relative flex flex-col items-center">
         <div className="inv-flight">

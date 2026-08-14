@@ -19,6 +19,7 @@ import type { InvitationData } from "@/components/invitation/InvitationCard";
 
 const FR: OverlayStrings = {
   kicker: "Rendez-vous",
+  poetic: "Pour avoir la tête dans les étoiles.",
   place: "Lieu",
   moment: "Meilleur moment",
   event: "Événement",
@@ -33,6 +34,7 @@ const FR: OverlayStrings = {
 
 const EN: OverlayStrings = {
   kicker: "Meet me",
+  poetic: "For a night with our heads in the stars.",
   place: "Place",
   moment: "Best hours",
   event: "Event",

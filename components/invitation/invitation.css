@@ -16,6 +16,34 @@
  * en page, donc rien qui sorte du compositeur.
  */
 
+/**
+ * Le fond occupe tout l'écran, sous le voile : les étoiles filent derrière
+ * l'assombrissement, pas devant, sinon le grondement mangerait la carte.
+ */
+.inv-hyperspace {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  animation: inv-hyper-in 900ms ease-out forwards;
+  will-change: transform;
+}
+
+.inv-scene[data-leaving="true"] .inv-hyperspace {
+  animation: inv-hyper-out 700ms ease-in forwards;
+}
+
+@keyframes inv-hyper-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes inv-hyper-out {
+  to {
+    opacity: 0;
+  }
+}
+
 .inv-scene {
   position: fixed;
   inset: 0;
@@ -38,11 +66,10 @@
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    120% 80% at 50% 60%,
-    rgba(4, 9, 15, 0.72) 0%,
-    rgba(4, 9, 15, 0.9) 100%
+    120% 80% at 50% 55%,
+    rgba(4, 9, 15, 0.82) 0%,
+    rgba(4, 9, 15, 0.95) 100%
   );
-  backdrop-filter: blur(2px);
   opacity: 0;
   animation: inv-veil-in 420ms var(--ease-out-strong) forwards;
 }
@@ -260,6 +287,9 @@
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   overflow: hidden;
+  /* Sans cela, le `screen` de la bande de reflet fusionne avec la page
+     entière et le texte du fond transparaît à travers la carte. */
+  isolation: isolate;
   background:
     radial-gradient(120% 90% at 50% 8%, rgba(24, 45, 66, 0.55), transparent 62%),
     linear-gradient(168deg, #0a1420 0%, #060d16 52%, #04090f 100%);
@@ -284,12 +314,37 @@
   pointer-events: none;
   background: radial-gradient(
     46% 46% at calc(50% + var(--sheen-x, 0%) * 1) calc(50% + var(--sheen-y, 0%) * 1),
-    rgba(214, 240, 246, 0.14),
-    rgba(214, 240, 246, 0.04) 44%,
+    rgba(214, 240, 246, 0.2),
+    rgba(214, 240, 246, 0.06) 44%,
     transparent 70%
   );
   opacity: var(--sheen-strength, 0);
   transition: opacity 420ms ease-out;
+}
+
+/**
+ * BANDE DE REFLET. Une arête de lumière qui balaie la surface quand la carte
+ * tourne, comme sur une plaque vernie. Elle reste étroite et courte : élargie,
+ * elle deviendrait l'irisation arc-en-ciel que le projet refuse.
+ *
+ * PAS DE `mix-blend-mode` : dans un conteneur en `preserve-3d`, aucun groupe
+ * de fusion n'est créé, et le `screen` mélangeait alors avec la page entière,
+ * au point d'en faire transparaître le texte à travers la carte. Sur un fond
+ * aussi sombre, une superposition claire donne de toute façon le même rendu.
+ */
+.inv-gloss {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    var(--gloss-angle, 105deg),
+    transparent calc(26% + var(--gloss-shift, 0%)),
+    rgba(188, 226, 240, 0.13) calc(41% + var(--gloss-shift, 0%)),
+    rgba(230, 248, 253, 0.3) calc(50% + var(--gloss-shift, 0%)),
+    rgba(188, 226, 240, 0.13) calc(59% + var(--gloss-shift, 0%)),
+    transparent calc(74% + var(--gloss-shift, 0%))
+  );
+  opacity: calc(var(--gloss-strength, 0) * 0.9);
 }
 
 /* ------------------------------------------------------------------ */
@@ -418,8 +473,13 @@
     }
   }
 
-  .inv-trail {
+  .inv-trail,
+  .inv-hyperspace {
     display: none;
+  }
+
+  .inv-gloss {
+    opacity: 0;
   }
 
   .inv-card {
