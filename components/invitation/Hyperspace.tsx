@@ -23,6 +23,19 @@ import { useEffect, useRef } from "react";
 export type Regime = "arriving" | "held" | "leaving" | "still";
 
 /**
+ * PROFIL DE L'ENVOI. La poussée n'est pas un palier, c'est une courbe : on
+ * pousse, on tient, puis on retombe. Sans la retombée, l'effet se coupe net à
+ * pleine vitesse et l'oeil ne referme jamais le mouvement.
+ *
+ * Le temps est compté depuis l'entrée dans le régime, en secondes.
+ */
+function vitesseDeLEnvoi(t: number): number {
+  if (t < 0.42) return 9.5; // la poussée, plein régime
+  if (t < 0.72) return 6.5; // on tient, la carte est encore en vol
+  return 1.6; // décélération : le tunnel se referme
+}
+
+/**
  * Densité. En plein écran, deux cent soixante traînées laissent le champ
  * clairsemé et l'effet ne prend pas ; au-delà d'environ six cents, le fond
  * se referme et concurrence la carte. Le compte s'adapte à la surface pour
@@ -77,8 +90,13 @@ export default function Hyperspace({
   // image, et l'accélération se voit ensuite.
   const courant = useRef({ vitesse: VITESSE_INITIALE, tremble: 0.5 });
 
+  const depuis = useRef(0);
+  const regimeVu = useRef<Regime>("arriving");
+
   useEffect(() => {
+    regimeVu.current = reducedMotion ? "still" : regime;
     vise.current = REGIMES[reducedMotion ? "still" : regime];
+    depuis.current = 0;
   }, [regime, reducedMotion]);
 
   useEffect(() => {
@@ -137,11 +155,17 @@ export default function Hyperspace({
        * décollage disparaît. Vers la poussée d'envoi, au contraire, elle doit
        * se prendre d'un coup. Le retour au calme, lui, se laisse venir.
        */
-      const monte = vise.current.vitesse > courant.current.vitesse;
-      const rapide = vise.current.vitesse >= REGIMES.leaving.vitesse;
-      const k = 1 - Math.exp(-(monte ? (rapide ? 9 : 1.5) : 3.2) * dt);
-      courant.current.vitesse +=
-        (vise.current.vitesse - courant.current.vitesse) * k;
+      depuis.current += dt;
+      // L'envoi suit sa propre courbe ; les autres régimes visent un palier.
+      const cible =
+        regimeVu.current === "leaving"
+          ? vitesseDeLEnvoi(depuis.current)
+          : vise.current.vitesse;
+
+      const monte = cible > courant.current.vitesse;
+      const rapide = cible >= 6;
+      const k = 1 - Math.exp(-(monte ? (rapide ? 9 : 1.5) : 2.6) * dt);
+      courant.current.vitesse += (cible - courant.current.vitesse) * k;
       courant.current.tremble +=
         (vise.current.tremble - courant.current.tremble) * k;
 
@@ -153,20 +177,27 @@ export default function Hyperspace({
       ctx.clearRect(0, 0, w, h);
 
       /**
-       * LUEUR CENTRALE. Le point vers lequel tout converge. Sans elle, les
-       * traits semblent naître de nulle part ; avec elle, on regarde un
-       * tunnel. Elle suit la vitesse pour disparaître quand tout s'arrête.
+       * LE FOND MONTE EN BLEU AVEC LA VITESSE.
+       *
+       * C'est ce qui manquait le plus. Sur les références, le noir ne reste
+       * noir qu'au ralenti : à pleine vitesse, la lumière des traînées sature
+       * l'espace entre elles et le champ vire au bleu franc. Un fond
+       * constamment noir donne des rayons sur du vide, jamais un tunnel
+       * traversé.
+       *
+       * L'intensité ne démarre qu'au-delà de la croisière : en tenue, la carte
+       * doit garder son contraste.
        */
-      if (v > 0.08) {
-        const halo = ctx.createRadialGradient(
+      const chauffe = Math.max(0, Math.min(1, (v - 1.2) / 6.5));
+      if (chauffe > 0.002) {
+        const nappe = ctx.createRadialGradient(
           cx, cy, 0,
-          cx, cy, Math.min(w, h) * (0.14 + v * 0.1)
+          cx, cy, Math.max(w, h) * 0.78
         );
-        const force = Math.min(0.5, v * 0.26);
-        halo.addColorStop(0, `rgba(198, 234, 255, ${force.toFixed(3)})`);
-        halo.addColorStop(0.42, `rgba(96, 168, 224, ${(force * 0.3).toFixed(3)})`);
-        halo.addColorStop(1, "rgba(40, 92, 150, 0)");
-        ctx.fillStyle = halo;
+        nappe.addColorStop(0, `rgba(58, 116, 186, ${(chauffe * 0.34).toFixed(3)})`);
+        nappe.addColorStop(0.55, `rgba(74, 138, 206, ${(chauffe * 0.5).toFixed(3)})`);
+        nappe.addColorStop(1, `rgba(96, 158, 220, ${(chauffe * 0.62).toFixed(3)})`);
+        ctx.fillStyle = nappe;
         ctx.fillRect(0, 0, w, h);
       }
 
@@ -191,7 +222,9 @@ export default function Hyperspace({
          * courant, proportionnelle à la vitesse. C'est ce qui donne les longues
          * lignes qui partent du point de fuite.
          */
-        const etirement = 1 + v * 0.42;
+        // Les références montrent des traits qui traversent la moitié du
+        // cadre : le coefficient précédent les gardait trop courts.
+        const etirement = 1 + v * 0.78;
         const a = projeter(Math.min(Z_MAX, e.z * etirement));
         const b = projeter(e.z);
         void zAvant;
@@ -246,6 +279,27 @@ export default function Hyperspace({
           const r = 1.1 + proximite * 1.5;
           ctx.fillRect(b.sx - r / 2, b.sy - r / 2, r, r);
         }
+      }
+
+      /**
+       * LE COEUR EST SOMBRE, et non lumineux.
+       *
+       * Erreur de lecture de ma part au départ : j'avais posé une lueur claire
+       * au point de fuite. Sur les références, c'est l'inverse. Le centre est
+       * un disque noir, le vide vers lequel on fonce, et c'est son contraste
+       * avec les traînées qui creuse la profondeur. Peint APRÈS les traits,
+       * pour les couper net à l'approche du centre.
+       */
+      if (v > 0.4) {
+        const rayon = Math.min(w, h) * (0.05 + Math.min(0.1, v * 0.016));
+        const coeur = ctx.createRadialGradient(cx, cy, 0, cx, cy, rayon);
+        coeur.addColorStop(0, "rgba(4, 9, 18, 0.97)");
+        coeur.addColorStop(0.55, "rgba(5, 12, 24, 0.82)");
+        coeur.addColorStop(1, "rgba(6, 14, 28, 0)");
+        ctx.fillStyle = coeur;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rayon, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       // LE GRONDEMENT. Un tremblement de quelques pixels, jamais régulier :
