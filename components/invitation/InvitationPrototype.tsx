@@ -29,6 +29,8 @@ const FR: OverlayStrings = {
   faceBack: "Invitation, verso. Activer pour retourner la carte.",
   send: "Envoyer l'invitation",
   close: "Fermer",
+  soundOn: "Son actif",
+  soundOff: "Activer le son",
   sceneLabel: "Invitation à observer le ciel",
 };
 
@@ -44,6 +46,8 @@ const EN: OverlayStrings = {
   faceBack: "Invitation, back. Activate to turn the card over.",
   send: "Send the invitation",
   close: "Close",
+  soundOn: "Sound on",
+  soundOff: "Turn on sound",
   sceneLabel: "An invitation to watch the sky",
 };
 

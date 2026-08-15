@@ -291,6 +291,9 @@
  */
 .inv-card {
   position: relative;
+  /* La secousse translate la carte, l'inclinaison la fait pivoter : deux
+     canaux distincts, sinon la vibration mangerait le geste de la main. */
+  translate: var(--shake-x, 0) var(--shake-y, 0);
   width: min(19.5rem, 78vw);
   aspect-ratio: 0.66;
   transform-style: preserve-3d;

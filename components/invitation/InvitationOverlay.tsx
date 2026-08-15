@@ -2,11 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Hyperspace, { type Regime } from "@/components/invitation/Hyperspace";
+import Hyperspace, { type Flux, type Regime } from "@/components/invitation/Hyperspace";
 import InvitationCard, {
   type CardStrings,
   type InvitationData,
 } from "@/components/invitation/InvitationCard";
+import {
+  FlightSound,
+  flightSoundWanted,
+  rememberFlightSound,
+} from "@/lib/invitation/flightSound";
 import {
   hapticArrival,
   hapticSend,
@@ -49,6 +54,8 @@ function regimeDuFond(phase: Phase): Regime {
 export interface OverlayStrings extends CardStrings {
   send: string;
   close: string;
+  soundOn: string;
+  soundOff: string;
   sceneLabel: string;
 }
 
@@ -67,6 +74,15 @@ export default function InvitationOverlay({
   const [phase, setPhase] = useState<Phase>("incoming");
   const scene = useRef<HTMLDivElement>(null);
   const minuteur = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Le fond écrit sa vitesse ici, la carte et le son la lisent : une seule
+  // source pour trois effets, sinon ils dérivent les uns des autres.
+  const flux = useRef<Flux>({ vitesse: 0 });
+  const son = useRef<FlightSound | null>(null);
+  // Préférence lue à la construction : la scène ne vit qu'un geste, et un
+  // effet qui poserait cet état déclencherait un rendu en cascade.
+  const [sonActif, setSonActif] = useState(
+    () => typeof window !== "undefined" && flightSoundWanted()
+  );
 
   // Lu une seule fois, à la construction : la scène ne vit que le temps d'un
   // geste, et la préférence ne change pas en cours de route.
@@ -108,6 +124,30 @@ export default function InvitationOverlay({
   useEffect(() => () => {
     if (minuteur.current) clearTimeout(minuteur.current);
   }, []);
+
+  /**
+   * Le son suit la même vitesse que le reste. Il ne démarre jamais seul : la
+   * règle du projet interdit la lecture automatique, et le choix de la session
+   * est retenu comme celui du ciel des vœux.
+   */
+  useEffect(() => {
+    if (reducedMotion || !sonActif) return;
+    const moteur = new FlightSound();
+    son.current = moteur;
+    let vivant = true;
+    void moteur.start();
+    const suivre = () => {
+      if (!vivant) return;
+      moteur.update(flux.current.vitesse);
+      requestAnimationFrame(suivre);
+    };
+    requestAnimationFrame(suivre);
+    return () => {
+      vivant = false;
+      moteur.stop();
+      son.current = null;
+    };
+  }, [sonActif, reducedMotion]);
 
   // Échappement au clavier : fermer, jamais envoyer.
   useEffect(() => {
@@ -151,12 +191,21 @@ export default function InvitationOverlay({
       {/* Le fond raconte la même chose que la carte, un cran plus bas : il
           emmène le regard pendant la traversée, se calme pendant la tenue,
           et repart à l'envoi. */}
-      <Hyperspace regime={regimeDuFond(phase)} reducedMotion={reducedMotion} />
+      <Hyperspace
+        regime={regimeDuFond(phase)}
+        reducedMotion={reducedMotion}
+        flux={flux}
+      />
 
       <div className="relative flex flex-col items-center">
         <div className="inv-flight">
           <span className="inv-trail" aria-hidden />
-          <InvitationCard data={data} t={t} reducedMotion={reducedMotion} />
+          <InvitationCard
+            data={data}
+            t={t}
+            reducedMotion={reducedMotion}
+            flux={flux}
+          />
         </div>
 
         {/* L'action reste hors de la carte : rien ne doit s'imprimer sur
@@ -174,13 +223,29 @@ export default function InvitationOverlay({
           >
             {t.send}
           </button>
-          <button
-            type="button"
-            onClick={() => partir("dismissing")}
-            className="pressable min-h-10 rounded-full px-4 text-[0.72rem] tracking-[0.1em] text-muted hover:text-foreground"
-          >
-            {t.close}
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => partir("dismissing")}
+              className="pressable min-h-10 rounded-full px-4 text-[0.72rem] tracking-[0.1em] text-muted hover:text-foreground"
+            >
+              {t.close}
+            </button>
+            {!reducedMotion && (
+              <button
+                type="button"
+                aria-pressed={sonActif}
+                onClick={() => {
+                  const suivant = !sonActif;
+                  setSonActif(suivant);
+                  rememberFlightSound(suivant);
+                }}
+                className="pressable min-h-10 rounded-full px-4 text-[0.72rem] tracking-[0.1em] text-muted hover:text-foreground"
+              >
+                {sonActif ? t.soundOn : t.soundOff}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>,

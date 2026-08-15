@@ -77,12 +77,23 @@ const REGIMES: Record<Regime, { vitesse: number; tremble: number }> = {
   still: { vitesse: 0, tremble: 0 },
 };
 
+/**
+ * Vitesse partagée. La carte doit vibrer AU RYTHME du fond, pas selon un
+ * minuteur parallèle qui finirait par dériver. Une référence mutable suffit :
+ * elle traverse les composants sans provoquer le moindre rendu.
+ */
+export interface Flux {
+  vitesse: number;
+}
+
 export default function Hyperspace({
   regime,
   reducedMotion,
+  flux,
 }: {
   regime: Regime;
   reducedMotion: boolean;
+  flux?: { current: Flux };
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const vise = useRef(REGIMES.arriving);
@@ -170,6 +181,7 @@ export default function Hyperspace({
         (vise.current.tremble - courant.current.tremble) * k;
 
       const v = courant.current.vitesse;
+      if (flux) flux.current.vitesse = v;
       const cx = w / 2;
       const cy = h / 2;
       const focale = Math.max(w, h) * 0.62;
@@ -322,7 +334,7 @@ export default function Hyperspace({
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", dimensionner);
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, flux]);
 
   if (reducedMotion) return null;
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import CardSky, { type SkyPoint } from "@/components/invitation/CardSky";
+import type { Flux } from "@/components/invitation/Hyperspace";
 import { hapticFlip } from "@/lib/invitation/haptics";
 
 /**
@@ -59,14 +60,31 @@ const AMORTISSEMENT = 13;
 /** L'inclinaison ne dépasse jamais l'amplitude choisie, même en bord d'écran. */
 const clamp = (v: number) => Math.max(-TILT_MAX, Math.min(TILT_MAX, v));
 
+/**
+ * VIBRATION DE VOL. Ce qu'on tient est dans le flux, pas à côté.
+ *
+ * L'amplitude suit la vitesse du fond, jamais une horloge propre : c'est ce
+ * qui fait croire à une cause commune plutôt qu'à deux effets superposés. Elle
+ * reste imperceptible en croisière et ne s'ouvre qu'à la poussée, la montée
+ * étant quadratique.
+ *
+ * Quatre fréquences premières entre elles se recouvrent sans boucler à l'oeil ;
+ * une seule sinusoïde donnerait un balancement de métronome, pas une
+ * trépidation.
+ */
+const VIBRATION_MAX_DEG = 1.3;
+const VIBRATION_MAX_PX = 3.2;
+
 export default function InvitationCard({
   data,
   t,
   reducedMotion,
+  flux,
 }: {
   data: InvitationData;
   t: CardStrings;
   reducedMotion: boolean;
+  flux?: { current: Flux };
 }) {
   const card = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
@@ -77,6 +95,7 @@ export default function InvitationCard({
   const cible = useRef({ x: 0, y: 0 });
   const courant = useRef({ x: 0, y: 0 });
   const vitesse = useRef({ x: 0, y: 0 });
+  const horloge = useRef(0);
   const frame = useRef(0);
 
   /**
@@ -142,8 +161,32 @@ export default function InvitationCard({
       const el = card.current;
       if (el) {
         const { x, y } = courant.current;
-        el.style.setProperty("--tilt-x", `${x.toFixed(2)}deg`);
-        el.style.setProperty("--tilt-y", `${y.toFixed(2)}deg`);
+
+        // La trépidation s'ajoute à l'inclinaison sans la remplacer : la main
+        // garde la main, le vol ne fait que traverser l'objet.
+        horloge.current += dt;
+        const v = flux?.current.vitesse ?? 0;
+        /**
+         * Montée linéaire, et non quadratique. Élevée au carré, la trépidation
+         * ne valait plus que deux centièmes de pixel en croisière : elle
+         * n'existait qu'à la poussée. Elle doit se sentir dès qu'on est en vol,
+         * discrètement, et s'ouvrir ensuite.
+         */
+        const secoue = Math.max(0, Math.min(1, (v - 0.9) / 7.5));
+        const hh = horloge.current;
+        const bruitX = Math.sin(hh * 57.3) * 0.62 + Math.sin(hh * 91.7) * 0.28;
+        const bruitY = Math.cos(hh * 63.1) * 0.56 + Math.cos(hh * 108.3) * 0.24;
+
+        el.style.setProperty(
+          "--tilt-x",
+          `${(x + bruitX * secoue * VIBRATION_MAX_DEG).toFixed(2)}deg`
+        );
+        el.style.setProperty(
+          "--tilt-y",
+          `${(y + bruitY * secoue * VIBRATION_MAX_DEG).toFixed(2)}deg`
+        );
+        el.style.setProperty("--shake-x", `${(bruitY * secoue * VIBRATION_MAX_PX).toFixed(2)}px`);
+        el.style.setProperty("--shake-y", `${(bruitX * secoue * VIBRATION_MAX_PX).toFixed(2)}px`);
         // La lumière naît de l'inclinaison, elle ne suit pas le curseur : une
         // tache qui colle au doigt se lit comme un effet, pas comme une surface.
         el.style.setProperty("--sheen-x", `${(-y * 3.6).toFixed(1)}%`);
@@ -166,7 +209,7 @@ export default function InvitationCard({
       window.removeEventListener("pointercancel", relacher);
       document.removeEventListener("pointerleave", relacher);
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, flux]);
 
   const retourner = useCallback(() => {
     if (!reducedMotion) hapticFlip();
