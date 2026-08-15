@@ -36,7 +36,12 @@ type Builder = (ctx: AudioContext, destination: AudioNode) => ActiveScape;
 /* ------------------------------------------------------------------ */
 
 /** Bruit rose (filtre de Voss simplifié) : bien plus doux que le bruit blanc. */
-function pinkNoiseBuffer(ctx: AudioContext, seconds = 5): AudioBuffer {
+/**
+ * Bruit rose, aussi réutilisé par le son de vol de l'invitation : c'est la
+ * matière de `stillness`, et le vol devait en partir plutôt que d'inventer
+ * un timbre concurrent.
+ */
+export function pinkNoiseBuffer(ctx: AudioContext, seconds = 5): AudioBuffer {
   const buffer = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
@@ -55,7 +60,8 @@ function pinkNoiseBuffer(ctx: AudioContext, seconds = 5): AudioBuffer {
 }
 
 /** Espace diffus : delay feedback filtré, mixé bas. Longues queues douces. */
-function buildSpace(ctx: AudioContext, out: AudioNode): AudioNode {
+/** Espace diffus, partagé avec le son de vol pour la même raison. */
+export function buildSpace(ctx: AudioContext, out: AudioNode): AudioNode {
   const input = ctx.createGain();
   input.gain.value = 1;
   const delay = ctx.createDelay(2);

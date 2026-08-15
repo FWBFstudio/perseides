@@ -1,29 +1,36 @@
 /**
- * SON DU VOL. Le grondement de la traversée.
+ * SON DU VOL. Lourd, tenu, et qui enfle avec la vitesse.
  *
- * Web Audio, aucune dépendance, aucun fichier : le projet synthétise déjà ses
- * ambiances de la même façon. Trois couches, toutes pilotées par la MÊME
- * vitesse que le fond et la carte, pour qu'on entende ce qu'on voit.
+ * BASE : `stillness`, l'ambiance du ciel des vœux. Sa matière est exactement
+ * la bonne pour un vol : du bruit rose très filtré et une sinusoïde grave,
+ * passés dans l'espace diffus du projet. Le vol en reprend les briques plutôt
+ * que d'inventer un timbre concurrent, et les deux mondes restent parents.
  *
- *   - un grondement grave, deux dents de scie légèrement désaccordées passées
- *     dans un filtre passe-bas : c'est le corps du son ;
- *   - un souffle, bruit rose filtré en passe-bande, qui monte avec la vitesse
- *     et donne la sensation d'air déplacé ;
- *   - une résonance haute, très discrète, qui n'apparaît qu'à la poussée.
+ * ⚠️ CE QUI A ÉTÉ ÉCARTÉ, et pourquoi. La première version empilait deux dents
+ * de scie désaccordées dans un passe-bas : c'est la recette d'un moteur
+ * thermique, et ça sonnait comme tel. Un vaisseau n'a pas d'explosions, il a
+ * une masse : du souffle, un grave sans harmoniques marquées, et un battement
+ * lent. Aucun oscillateur à timbre riche n'a donc survécu.
  *
- * Aucune mélodie, aucune note tenue reconnaissable : ce n'est pas une musique,
- * c'est un moteur.
+ * TROIS COUCHES, toutes pilotées par la même vitesse que le fond et la carte :
  *
- * ⚠️ RÈGLE DU PROJET : jamais de lecture automatique. Le son ne démarre que si
- * l'utilisateur l'a demandé, et le choix est retenu pour la session comme
- * celui du ciel des vœux.
+ *   - deux souffles de bruit rose, très filtrés et écartés en stéréo. Ce sont
+ *     eux qui portent la vitesse : leur coupure s'ouvre et leur niveau monte ;
+ *   - deux sinusoïdes graves volontairement désaccordées de moins d'un hertz.
+ *     Leur battement est ce qu'on entend comme une vibration, et son écart
+ *     s'élargit avec la vitesse : plus on va vite, plus le grave palpite ;
+ *   - une quinte très discrète, réservée à la poussée d'envoi.
+ *
+ * ⚠️ RÈGLE DU PROJET : jamais de lecture automatique.
  */
+
+import { buildSpace, pinkNoiseBuffer } from "@/lib/audio/soundscape";
 
 export const FLIGHT_SOUND_KEY = "perseides_invitation_sound";
 
-const VOLUME = 0.22;
+/** Volume maître. `stillness` tourne à 0,3 ; le vol reste sous lui. */
+const VOLUME = 0.26;
 
-/** L'utilisateur a-t-il déjà accepté le son des invitations ? */
 export function flightSoundWanted(): boolean {
   if (typeof sessionStorage === "undefined") return false;
   return sessionStorage.getItem(FLIGHT_SOUND_KEY) === "on";
@@ -37,32 +44,16 @@ export function rememberFlightSound(on: boolean): void {
   }
 }
 
-/** Bruit rose approché par filtrage de bruit blanc. Deux secondes bouclées. */
-function souffleBuffer(ctx: AudioContext): AudioBuffer {
-  const n = ctx.sampleRate * 2;
-  const buffer = ctx.createBuffer(1, n, ctx.sampleRate);
-  const d = buffer.getChannelData(0);
-  let b0 = 0, b1 = 0, b2 = 0;
-  for (let i = 0; i < n; i++) {
-    const blanc = Math.random() * 2 - 1;
-    b0 = 0.99765 * b0 + blanc * 0.099;
-    b1 = 0.963 * b1 + blanc * 0.2965;
-    b2 = 0.57 * b2 + blanc * 1.0526;
-    d[i] = (b0 + b1 + b2 + blanc * 0.1848) * 0.22;
-  }
-  return buffer;
-}
-
 export class FlightSound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private grondement: GainNode | null = null;
-  private souffle: GainNode | null = null;
-  private resonance: GainNode | null = null;
-  private filtreGrave: BiquadFilterNode | null = null;
-  private filtreSouffle: BiquadFilterNode | null = null;
+  private coupures: BiquadFilterNode[] = [];
+  private niveaux: GainNode[] = [];
+  private graves: OscillatorNode[] = [];
+  private graveGain: GainNode | null = null;
+  private quinte: GainNode | null = null;
+  private sources: AudioBufferSourceNode[] = [];
   private oscillateurs: OscillatorNode[] = [];
-  private source: AudioBufferSourceNode | null = null;
 
   /** À appeler depuis un geste utilisateur : Safari refuse autrement. */
   async start(): Promise<void> {
@@ -74,78 +65,104 @@ export class FlightSound {
     this.master = ctx.createGain();
     this.master.gain.value = 0;
     this.master.connect(ctx.destination);
+    const espace = buildSpace(ctx, this.master);
 
-    // Le corps : deux dents de scie désaccordées, passées au passe-bas.
-    this.filtreGrave = ctx.createBiquadFilter();
-    this.filtreGrave.type = "lowpass";
-    this.filtreGrave.frequency.value = 180;
-    this.filtreGrave.Q.value = 0.7;
-    this.grondement = ctx.createGain();
-    this.grondement.gain.value = 0.9;
-    this.filtreGrave.connect(this.grondement).connect(this.master);
+    // Deux rives de souffle, décorrélées : le corps du son.
+    const buffer = pinkNoiseBuffer(ctx, 6);
+    for (const cote of [-0.55, 0.6]) {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      src.loopStart = Math.random() * 3;
 
-    for (const detune of [-7, 6]) {
+      const coupure = ctx.createBiquadFilter();
+      coupure.type = "lowpass";
+      coupure.frequency.value = 170; // la valeur de `stillness` au repos
+      coupure.Q.value = 0.9;
+
+      const niveau = ctx.createGain();
+      niveau.gain.value = 0.085;
+
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = cote;
+
+      src.connect(coupure).connect(niveau).connect(pan).connect(espace);
+      src.start();
+
+      this.sources.push(src);
+      this.coupures.push(coupure);
+      this.niveaux.push(niveau);
+    }
+
+    /**
+     * LE BATTEMENT. Deux sinusoïdes séparées d'une fraction de hertz créent
+     * une pulsation lente d'amplitude, sans qu'aucune note ne soit audible
+     * comme telle. C'est ce que l'oreille reçoit comme une vibration, et le
+     * moyen le plus sobre de rendre un grave vivant.
+     */
+    this.graveGain = ctx.createGain();
+    this.graveGain.gain.value = 0.03;
+    this.graveGain.connect(espace);
+    for (const f of [55, 55.4]) {
       const o = ctx.createOscillator();
-      o.type = "sawtooth";
-      o.frequency.value = 41;
-      o.detune.value = detune;
-      o.connect(this.filtreGrave);
+      o.type = "sine";
+      o.frequency.value = f;
+      o.connect(this.graveGain);
       o.start();
+      this.graves.push(o);
       this.oscillateurs.push(o);
     }
 
-    // L'air déplacé.
-    this.filtreSouffle = ctx.createBiquadFilter();
-    this.filtreSouffle.type = "bandpass";
-    this.filtreSouffle.frequency.value = 620;
-    this.filtreSouffle.Q.value = 0.8;
-    this.souffle = ctx.createGain();
-    this.souffle.gain.value = 0;
-    this.filtreSouffle.connect(this.souffle).connect(this.master);
+    // La quinte de poussée : muette tant qu'on n'accélère pas.
+    this.quinte = ctx.createGain();
+    this.quinte.gain.value = 0;
+    this.quinte.connect(espace);
+    const q = ctx.createOscillator();
+    q.type = "sine";
+    q.frequency.value = 82.4;
+    q.connect(this.quinte);
+    q.start();
+    this.oscillateurs.push(q);
 
-    this.source = ctx.createBufferSource();
-    this.source.buffer = souffleBuffer(ctx);
-    this.source.loop = true;
-    this.source.connect(this.filtreSouffle);
-    this.source.start();
-
-    // La résonance de poussée, réservée aux vitesses hautes.
-    this.resonance = ctx.createGain();
-    this.resonance.gain.value = 0;
-    this.resonance.connect(this.master);
-    const aigu = ctx.createOscillator();
-    aigu.type = "triangle";
-    aigu.frequency.value = 196;
-    aigu.connect(this.resonance);
-    aigu.start();
-    this.oscillateurs.push(aigu);
-
-    this.master.gain.linearRampToValueAtTime(VOLUME, ctx.currentTime + 0.5);
+    this.master.gain.linearRampToValueAtTime(VOLUME, ctx.currentTime + 0.6);
   }
 
   /**
-   * Suit la vitesse du vol. Appelé à chaque image, donc les rampes sont très
-   * courtes : elles lissent le pas sans jamais retarder la réponse.
+   * Suit la vitesse du vol, appelé à chaque image. Les rampes sont courtes
+   * mais non nulles : un saut de paramètre s'entend comme un clic.
    */
   update(vitesse: number): void {
     const ctx = this.ctx;
-    if (!ctx || !this.filtreGrave || !this.souffle || !this.resonance) return;
+    if (!ctx || !this.graveGain || !this.quinte) return;
     const t = ctx.currentTime;
-    const lisse = 0.08;
+    const lisse = 0.09;
     const v = Math.max(0, Math.min(1, (vitesse - 0.8) / 8.2));
+    // La montée n'est pas linéaire : l'oreille juge en puissance, et une
+    // rampe droite paraîtrait molle au début puis brutale à la fin.
+    const courbe = v * v * (3 - 2 * v);
 
-    // Le grave monte peu : c'est sa présence qui grandit, pas sa hauteur.
-    this.filtreGrave.frequency.linearRampToValueAtTime(150 + v * 520, t + lisse);
-    for (const o of this.oscillateurs.slice(0, 2)) {
-      o.frequency.linearRampToValueAtTime(38 + v * 26, t + lisse);
+    for (const coupure of this.coupures) {
+      // De la coupure de `stillness` à un souffle largement ouvert.
+      coupure.frequency.linearRampToValueAtTime(170 + courbe * 1430, t + lisse);
     }
-    this.souffle.gain.linearRampToValueAtTime(0.1 + v * 0.85, t + lisse);
-    if (this.filtreSouffle) {
-      this.filtreSouffle.frequency.linearRampToValueAtTime(520 + v * 1750, t + lisse);
+    for (const niveau of this.niveaux) {
+      niveau.gain.linearRampToValueAtTime(0.085 + courbe * 0.4, t + lisse);
     }
-    // La résonance n'existe qu'au-delà de la croisière.
-    const haut = Math.max(0, (v - 0.55) / 0.45);
-    this.resonance.gain.linearRampToValueAtTime(haut * 0.05, t + lisse);
+
+    // Le grave enfle, et son battement s'accélère : de moins d'un hertz au
+    // repos à plusieurs à pleine vitesse, ce qui fait passer une pulsation
+    // lente à une vibration franche.
+    this.graveGain.gain.linearRampToValueAtTime(0.03 + courbe * 0.34, t + lisse);
+    if (this.graves[1]) {
+      this.graves[1].frequency.linearRampToValueAtTime(55.4 + courbe * 4.2, t + lisse);
+    }
+    if (this.graves[0]) {
+      this.graves[0].frequency.linearRampToValueAtTime(55 - courbe * 6, t + lisse);
+    }
+
+    // La quinte n'apparaît qu'au-delà de la croisière, et reste sous le reste.
+    const haut = Math.max(0, (courbe - 0.5) / 0.5);
+    this.quinte.gain.linearRampToValueAtTime(haut * 0.055, t + lisse);
   }
 
   /** Fondu puis arrêt complet : rien ne doit survivre à la scène. */
@@ -155,9 +172,10 @@ export class FlightSound {
     const t = ctx.currentTime;
     this.master.gain.cancelScheduledValues(t);
     this.master.gain.setValueAtTime(this.master.gain.value, t);
-    this.master.gain.linearRampToValueAtTime(0, t + 0.45);
+    this.master.gain.linearRampToValueAtTime(0, t + 0.5);
+
     const oscillateurs = this.oscillateurs;
-    const source = this.source;
+    const sources = this.sources;
     setTimeout(() => {
       for (const o of oscillateurs) {
         try {
@@ -166,15 +184,21 @@ export class FlightSound {
           // Déjà arrêté.
         }
       }
-      try {
-        source?.stop();
-      } catch {
-        // Déjà arrêté.
+      for (const s of sources) {
+        try {
+          s.stop();
+        } catch {
+          // Déjà arrêté.
+        }
       }
       void ctx.close();
-    }, 600);
+    }, 700);
+
     this.ctx = null;
     this.oscillateurs = [];
-    this.source = null;
+    this.sources = [];
+    this.graves = [];
+    this.coupures = [];
+    this.niveaux = [];
   }
 }
