@@ -14,12 +14,13 @@
  *
  * TROIS COUCHES, toutes pilotées par la même vitesse que le fond et la carte :
  *
- *   - deux souffles de bruit rose, très filtrés et écartés en stéréo. Ce sont
- *     eux qui portent la vitesse : leur coupure s'ouvre et leur niveau monte ;
- *   - deux sinusoïdes graves volontairement désaccordées de moins d'un hertz.
- *     Leur battement est ce qu'on entend comme une vibration, et son écart
- *     s'élargit avec la vitesse : plus on va vite, plus le grave palpite ;
- *   - une quinte très discrète, réservée à la poussée d'envoi.
+ *   - deux souffles de bruit rose, très filtrés et écartés en stéréo. Ils
+ *     donnent la texture, jamais la masse : ouverts trop haut, ils produisent
+ *     un feulement, ce qui a été mesuré puis corrigé ;
+ *   - deux sinusoïdes graves désaccordées de moins d'un hertz, doublées d'une
+ *     version saturée. Le désaccord fait la vibration, la saturation fait le
+ *     poids : sans elle, rien ne s'entend sur un haut-parleur de téléphone ;
+ *   - une sous-octave, réservée à la poussée d'envoi.
  *
  * ⚠️ RÈGLE DU PROJET : jamais de lecture automatique.
  */
@@ -44,6 +45,20 @@ export function rememberFlightSound(on: boolean): void {
   }
 }
 
+/**
+ * Courbe de saturation douce. `k` règle le mordant : au-delà de 4 le sinus
+ * s'aplatit en créneau et le son redevient une machine.
+ */
+function courbeDeSaturation(k: number): Float32Array<ArrayBuffer> {
+  const n = 1024;
+  const courbe = new Float32Array(new ArrayBuffer(n * 4));
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    courbe[i] = Math.tanh(k * x);
+  }
+  return courbe;
+}
+
 export class FlightSound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -52,6 +67,8 @@ export class FlightSound {
   private graves: OscillatorNode[] = [];
   private graveGain: GainNode | null = null;
   private quinte: GainNode | null = null;
+  private mordant: WaveShaperNode | null = null;
+  private corps: GainNode | null = null;
   private sources: AudioBufferSourceNode[] = [];
   private oscillateurs: OscillatorNode[] = [];
 
@@ -95,14 +112,31 @@ export class FlightSound {
     }
 
     /**
-     * LE BATTEMENT. Deux sinusoïdes séparées d'une fraction de hertz créent
-     * une pulsation lente d'amplitude, sans qu'aucune note ne soit audible
-     * comme telle. C'est ce que l'oreille reçoit comme une vibration, et le
-     * moyen le plus sobre de rendre un grave vivant.
+     * LE CORPS DE LA BASSE, et son battement.
+     *
+     * Deux sinusoïdes séparées d'une fraction de hertz créent une pulsation
+     * d'amplitude sans qu'aucune note ne s'entende : c'est la vibration. Une sinusoïde à 55 Hz est inaudible sur le
+     * haut-parleur d'un téléphone : il ne descend pas si bas. Une basse de
+     * club s'entend pourtant partout, parce qu'elle est SATURÉE : ce sont ses
+     * harmoniques que les petites enceintes restituent, et l'oreille
+     * reconstruit la fondamentale absente.
+     *
+     * La saturation reste douce, une tangente hyperbolique : elle épaissit
+     * sans transformer le sinus en dent de scie, ce qui nous ramènerait au
+     * moteur qu'on vient de fuir. Elle est branchée en parallèle du grave pur,
+     * qui garde le poids sur les vraies enceintes.
      */
+    this.mordant = ctx.createWaveShaper();
+    this.mordant.curve = courbeDeSaturation(2.6);
+    this.mordant.oversample = "2x";
+    this.corps = ctx.createGain();
+    this.corps.gain.value = 0;
+    this.mordant.connect(this.corps).connect(espace);
+
     this.graveGain = ctx.createGain();
     this.graveGain.gain.value = 0.03;
     this.graveGain.connect(espace);
+    this.graveGain.connect(this.mordant);
     for (const f of [55, 55.4]) {
       const o = ctx.createOscillator();
       o.type = "sine";
@@ -119,7 +153,7 @@ export class FlightSound {
     this.quinte.connect(espace);
     const q = ctx.createOscillator();
     q.type = "sine";
-    q.frequency.value = 82.4;
+    q.frequency.value = 41.2;
     q.connect(this.quinte);
     q.start();
     this.oscillateurs.push(q);
@@ -141,28 +175,37 @@ export class FlightSound {
     // rampe droite paraîtrait molle au début puis brutale à la fin.
     const courbe = v * v * (3 - 2 * v);
 
+    /**
+     * Le souffle ne s'ouvre plus qu'à 640 Hz. À 1600, un bruit filtré à ce
+     * niveau produit un feulement : c'est de l'air, pas de la masse. Il reste
+     * la texture, il ne doit jamais devenir le sujet.
+     */
     for (const coupure of this.coupures) {
-      // De la coupure de `stillness` à un souffle largement ouvert.
-      coupure.frequency.linearRampToValueAtTime(170 + courbe * 1430, t + lisse);
+      coupure.frequency.linearRampToValueAtTime(170 + courbe * 470, t + lisse);
     }
     for (const niveau of this.niveaux) {
-      niveau.gain.linearRampToValueAtTime(0.085 + courbe * 0.4, t + lisse);
+      niveau.gain.linearRampToValueAtTime(0.085 + courbe * 0.14, t + lisse);
     }
 
-    // Le grave enfle, et son battement s'accélère : de moins d'un hertz au
-    // repos à plusieurs à pleine vitesse, ce qui fait passer une pulsation
-    // lente à une vibration franche.
-    this.graveGain.gain.linearRampToValueAtTime(0.03 + courbe * 0.34, t + lisse);
+    // Le grave prend toute la place que le souffle abandonne, et sa version
+    // saturée monte plus vite encore : c'est elle qu'on entend sur un
+    // téléphone, et c'est elle qui fait la masse.
+    this.graveGain.gain.linearRampToValueAtTime(0.03 + courbe * 0.62, t + lisse);
+    if (this.corps) {
+      this.corps.gain.linearRampToValueAtTime(courbe * courbe * 0.5, t + lisse);
+    }
+    // Le battement reste une pulsation, pas un trémolo : au-delà de six hertz
+    // on n'entend plus une basse qui respire mais une corde qui grésille.
     if (this.graves[1]) {
-      this.graves[1].frequency.linearRampToValueAtTime(55.4 + courbe * 4.2, t + lisse);
+      this.graves[1].frequency.linearRampToValueAtTime(55.4 + courbe * 2.1, t + lisse);
     }
     if (this.graves[0]) {
-      this.graves[0].frequency.linearRampToValueAtTime(55 - courbe * 6, t + lisse);
+      this.graves[0].frequency.linearRampToValueAtTime(55 - courbe * 3.2, t + lisse);
     }
 
     // La quinte n'apparaît qu'au-delà de la croisière, et reste sous le reste.
     const haut = Math.max(0, (courbe - 0.5) / 0.5);
-    this.quinte.gain.linearRampToValueAtTime(haut * 0.055, t + lisse);
+    this.quinte.gain.linearRampToValueAtTime(haut * 0.12, t + lisse);
   }
 
   /** Fondu puis arrêt complet : rien ne doit survivre à la scène. */
