@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import InvitationOverlay, {
+  type Moteur,
   type OverlayStrings,
 } from "@/components/invitation/InvitationOverlay";
 import type { InvitationData } from "@/components/invitation/InvitationCard";
@@ -84,9 +85,18 @@ const CAS = [
   { id: "move-en", label: "Move · EN", data: MOVE_EN, t: EN },
 ] as const;
 
+const MOTEURS: { id: Moteur; label: string }[] = [
+  { id: "three", label: "Three.js" },
+  { id: "2d", label: "Canevas 2D" },
+];
+
 export default function InvitationPrototype() {
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [dernier, setDernier] = useState<string | null>(null);
+  // Le moteur du fond se choisit avant d'ouvrir : les deux jouent exactement la
+  // même physique, seul le rendu change, et c'est là-dessus que le choix se
+  // fait.
+  const [moteur, setMoteur] = useState<Moteur>("three");
   const cas = CAS.find((c) => c.id === ouvert);
 
   return (
@@ -105,6 +115,27 @@ export default function InvitationPrototype() {
       </div>
 
       <div className="relative z-10 flex flex-col items-center gap-3">
+        <div
+          className="mb-1 flex items-center gap-1 rounded-full border border-white/10 p-1"
+          role="group"
+          aria-label="Moteur du fond"
+        >
+          {MOTEURS.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              aria-pressed={moteur === m.id}
+              onClick={() => setMoteur(m.id)}
+              className={`pressable min-h-10 rounded-full px-5 text-[0.75rem] tracking-[0.08em] ${
+                moteur === m.id
+                  ? "bg-accent/15 text-accent"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
         {CAS.map((c) => (
           <button
             key={c.id}
@@ -124,6 +155,7 @@ export default function InvitationPrototype() {
         <InvitationOverlay
           data={cas.data}
           t={cas.t}
+          moteur={moteur}
           onClose={() => setOuvert(null)}
           onSent={() => setDernier("Carte envoyée. L'écran est resté intact.")}
         />

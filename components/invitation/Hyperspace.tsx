@@ -1,9 +1,17 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import {
+  avance,
+  etatInitial,
+  grondement,
+  type Flux,
+  type Regime,
+} from "@/lib/invitation/flight";
 
 /**
- * HYPERESPACE. Le fond derrière la carte, et le grondement autour.
+ * HYPERESPACE, moteur canevas 2D. Le fond derrière la carte, et le grondement
+ * autour.
  *
  * Des étoiles qui fuient depuis un point de fuite central, en traînées d'autant
  * plus longues qu'elles vont vite. C'est la lecture classique du saut en
@@ -14,26 +22,14 @@ import { useEffect, useRef } from "react";
  * pendant qu'on la tient, et repart quand on l'envoie : le fond raconte la
  * même chose que l'objet, un cran plus bas.
  *
- * CANVAS 2D, pas de moteur 3D. Le projet dessine déjà six mille points de
- * globe de cette façon, et une étoile filante n'a besoin que d'un segment et
- * d'une opacité. La profondeur vient de la division par z, pas d'une caméra.
- */
-
-/** Régimes du fond, entre 0 (immobile) et 1 (plein saut). */
-export type Regime = "arriving" | "held" | "leaving" | "still";
-
-/**
- * PROFIL DE L'ENVOI. La poussée n'est pas un palier, c'est une courbe : on
- * pousse, on tient, puis on retombe. Sans la retombée, l'effet se coupe net à
- * pleine vitesse et l'oeil ne referme jamais le mouvement.
+ * Pas de moteur 3D ici : le projet dessine déjà six mille points de globe de
+ * cette façon, et une étoile filante n'a besoin que d'un segment et d'une
+ * opacité. La profondeur vient de la division par z, pas d'une caméra.
  *
- * Le temps est compté depuis l'entrée dans le régime, en secondes.
+ * La physique du vol vit dans `lib/invitation/flight`, partagée avec le moteur
+ * Three.js : les deux doivent obéir à la même vitesse, sinon les comparer ne
+ * compare plus des images mais deux mouvements différents.
  */
-function vitesseDeLEnvoi(t: number): number {
-  if (t < 0.42) return 9.5; // la poussée, plein régime
-  if (t < 0.72) return 6.5; // on tient, la carte est encore en vol
-  return 1.6; // décélération : le tunnel se referme
-}
 
 /**
  * Densité. En plein écran, deux cent soixante traînées laissent le champ
@@ -55,37 +51,6 @@ interface Etoile {
   phase: number;
 }
 
-/**
- * Le vol a deux régimes, et un seul plateau.
- *
- * On entre déjà en mouvement, puis on accélère jusqu'à une vitesse de
- * croisière, et on y reste : le fond ne se calme jamais tant que la carte est
- * là. Une version précédente retombait presque à l'arrêt une fois la carte
- * posée, ce qui coupait l'immersion au moment même où on regarde l'objet.
- *
- * L'envoi ouvre le second régime : nettement plus vite, et pour toute la durée
- * du départ.
- */
-const VITESSE_INITIALE = 0.9;
-
-const REGIMES: Record<Regime, { vitesse: number; tremble: number }> = {
-  // La traversée et la tenue partagent le même plateau : rien ne ralentit.
-  arriving: { vitesse: 2.3, tremble: 0.72 },
-  held: { vitesse: 2.3, tremble: 0.72 },
-  // L'envoi : on pousse, et on tient la poussée jusqu'au bout.
-  leaving: { vitesse: 7.5, tremble: 1.5 },
-  still: { vitesse: 0, tremble: 0 },
-};
-
-/**
- * Vitesse partagée. La carte doit vibrer AU RYTHME du fond, pas selon un
- * minuteur parallèle qui finirait par dériver. Une référence mutable suffit :
- * elle traverse les composants sans provoquer le moindre rendu.
- */
-export interface Flux {
-  vitesse: number;
-}
-
 export default function Hyperspace({
   regime,
   reducedMotion,
@@ -96,17 +61,11 @@ export default function Hyperspace({
   flux?: { current: Flux };
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const vise = useRef(REGIMES.arriving);
-  // On entre en mouvement, pas à l'arrêt : le tunnel existe dès la première
-  // image, et l'accélération se voit ensuite.
-  const courant = useRef({ vitesse: VITESSE_INITIALE, tremble: 0.5 });
-
   const depuis = useRef(0);
   const regimeVu = useRef<Regime>("arriving");
 
   useEffect(() => {
     regimeVu.current = reducedMotion ? "still" : regime;
-    vise.current = REGIMES[reducedMotion ? "still" : regime];
     depuis.current = 0;
   }, [regime, reducedMotion]);
 
@@ -154,33 +113,16 @@ export default function Hyperspace({
     let frame = 0;
     let dernier = performance.now();
     let horloge = 0;
+    const etat = etatInitial();
 
     const boucle = (maintenant: number) => {
       const dt = Math.min((maintenant - dernier) / 1000, 0.05);
       dernier = maintenant;
       horloge += dt;
-
-      /**
-       * Deux rythmes de montée. Vers la croisière, l'accélération doit se
-       * VOIR : trop vive, on ne perçoit plus qu'une vitesse constante et le
-       * décollage disparaît. Vers la poussée d'envoi, au contraire, elle doit
-       * se prendre d'un coup. Le retour au calme, lui, se laisse venir.
-       */
       depuis.current += dt;
-      // L'envoi suit sa propre courbe ; les autres régimes visent un palier.
-      const cible =
-        regimeVu.current === "leaving"
-          ? vitesseDeLEnvoi(depuis.current)
-          : vise.current.vitesse;
 
-      const monte = cible > courant.current.vitesse;
-      const rapide = cible >= 6;
-      const k = 1 - Math.exp(-(monte ? (rapide ? 9 : 1.5) : 2.6) * dt);
-      courant.current.vitesse += (cible - courant.current.vitesse) * k;
-      courant.current.tremble +=
-        (vise.current.tremble - courant.current.tremble) * k;
-
-      const v = courant.current.vitesse;
+      avance(etat, regimeVu.current, depuis.current, dt);
+      const v = etat.vitesse;
       if (flux) flux.current.vitesse = v;
       const cx = w / 2;
       const cy = h / 2;
@@ -314,17 +256,7 @@ export default function Hyperspace({
         ctx.fill();
       }
 
-      // LE GRONDEMENT. Un tremblement de quelques pixels, jamais régulier :
-      // deux sinusoïdes de périodes premières entre elles suffisent à ce que
-      // l'œil n'y entende pas de boucle.
-      const t = courant.current.tremble;
-      if (t > 0.01) {
-        const ax = Math.sin(horloge * 37) * 0.9 + Math.sin(horloge * 61) * 0.5;
-        const ay = Math.cos(horloge * 43) * 0.9 + Math.cos(horloge * 71) * 0.5;
-        el.style.transform = `translate3d(${(ax * t).toFixed(2)}px, ${(ay * t).toFixed(2)}px, 0)`;
-      } else if (el.style.transform) {
-        el.style.transform = "";
-      }
+      el.style.transform = grondement(horloge, etat.tremble);
 
       frame = requestAnimationFrame(boucle);
     };

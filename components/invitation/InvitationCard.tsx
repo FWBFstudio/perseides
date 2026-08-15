@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import CardSky, { type SkyPoint } from "@/components/invitation/CardSky";
-import type { Flux } from "@/components/invitation/Hyperspace";
+import type { Flux } from "@/lib/invitation/flight";
 import { hapticFlip } from "@/lib/invitation/haptics";
 
 /**

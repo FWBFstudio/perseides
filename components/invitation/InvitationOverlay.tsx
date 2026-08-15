@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Hyperspace, { type Flux, type Regime } from "@/components/invitation/Hyperspace";
+import dynamic from "next/dynamic";
+import Hyperspace from "@/components/invitation/Hyperspace";
+import type { Flux, Regime } from "@/lib/invitation/flight";
 import InvitationCard, {
   type CardStrings,
   type InvitationData,
@@ -32,6 +34,26 @@ import "@/components/invitation/invitation.css";
  */
 
 type Phase = "incoming" | "held" | "outgoing" | "dismissing";
+
+/**
+ * Le moteur du fond. Deux rendus pour la même physique : voir
+ * `lib/invitation/flight`.
+ */
+export type Moteur = "2d" | "three";
+
+/**
+ * Three.js pèse plusieurs centaines de kilo-octets. Un import statique le
+ * ferait entrer dans le lot de la page qui contient le bouton, donc dans le
+ * chargement initial de tout visiteur, y compris ceux qui n'ouvriront jamais
+ * une invitation. Chargé ainsi, il n'arrive que si la scène l'ouvre.
+ *
+ * `ssr: false` n'est pas une commodité : le module touche `window` et
+ * `WebGLRenderingContext` dès son évaluation.
+ */
+const HyperspaceThree = dynamic(
+  () => import("@/components/invitation/HyperspaceThree"),
+  { ssr: false }
+);
 
 /**
  * Durées calées sur `invitation.css`. Elles doivent y rester fidèles : plus
@@ -64,12 +86,14 @@ export default function InvitationOverlay({
   t,
   onClose,
   onSent,
+  moteur = "three",
 }: {
   data: InvitationData;
   t: OverlayStrings;
   onClose: () => void;
   /** Appelé quand la carte a fini de partir. */
   onSent?: () => void;
+  moteur?: Moteur;
 }) {
   const [phase, setPhase] = useState<Phase>("incoming");
   const scene = useRef<HTMLDivElement>(null);
@@ -191,11 +215,19 @@ export default function InvitationOverlay({
       {/* Le fond raconte la même chose que la carte, un cran plus bas : il
           emmène le regard pendant la traversée, se calme pendant la tenue,
           et repart à l'envoi. */}
-      <Hyperspace
-        regime={regimeDuFond(phase)}
-        reducedMotion={reducedMotion}
-        flux={flux}
-      />
+      {moteur === "three" ? (
+        <HyperspaceThree
+          regime={regimeDuFond(phase)}
+          reducedMotion={reducedMotion}
+          flux={flux}
+        />
+      ) : (
+        <Hyperspace
+          regime={regimeDuFond(phase)}
+          reducedMotion={reducedMotion}
+          flux={flux}
+        />
+      )}
 
       <div className="relative flex flex-col items-center">
         <div className="inv-flight">
