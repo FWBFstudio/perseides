@@ -193,6 +193,8 @@ export interface Strings {
   wishSend: string;
   wishSent: string;
   skyListening: string;
+  /** Le ciel a répondu, et il est vide. À ne jamais confondre avec l'attente. */
+  skyEmpty: string;
   soundLabel: string;
   soundOff: string;
 }
@@ -424,6 +426,7 @@ const fr: Strings = {
   wishSend: "Confier mon vœu au ciel",
   wishSent: "Ton vœu a été confié au ciel.",
   skyListening: "Le ciel écoute…",
+  skyEmpty: "Aucun vœu pour l'instant. Le premier peut être le vôtre.",
   soundLabel: "Son",
   soundOff: "OFF",
 };
@@ -651,6 +654,7 @@ const en: Strings = {
   wishSend: "Send it to the sky",
   wishSent: "Your wish has been sent into the night.",
   skyListening: "The sky is listening…",
+  skyEmpty: "No wishes yet. The first one could be yours.",
   soundLabel: "Sound",
   soundOff: "OFF",
 };

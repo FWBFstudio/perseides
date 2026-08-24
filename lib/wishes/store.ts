@@ -103,6 +103,15 @@ export async function insertWish(wish: {
   translation_en?: string | null;
   translation_status?: string | null;
 }): Promise<StoredWish | null> {
+  try {
+    return await ecrireVoeu(wish);
+  } catch {
+    // Même règle qu'en lecture : la route traduit un `null` en refus poli.
+    return null;
+  }
+}
+
+async function ecrireVoeu(wish: Record<string, unknown>): Promise<StoredWish | null> {
   const envoyer = (corps: Record<string, unknown>) =>
     fetch(`${URL}/rest/v1/wishes`, {
       method: "POST",
@@ -136,7 +145,27 @@ export async function insertWish(wish: {
 const BASE_COLUMNS =
   "id,text,first_name,city,country_code,geo_lat,geo_lon,created_at";
 
+/**
+ * ⚠️ AUCUN INCIDENT DE BASE NE DOIT DEVENIR UNE ERREUR 500.
+ *
+ * Le code se protégeait d'une réponse HTTP en échec, mais pas d'un `fetch` qui
+ * n'aboutit pas : projet Supabase injoignable, DNS qui ne résout plus, panne
+ * réseau. L'exception remontait alors jusqu'à la route, qui répondait 500, et
+ * le ciel des vœux restait bloqué sur son message d'attente.
+ *
+ * Constaté en production le 24 août 2026, le sous-domaine du projet ne
+ * résolvant plus. Un ciel vide est un état acceptable ; une page qui attend
+ * pour toujours ne l'est pas.
+ */
 export async function listApprovedWishes(limit = 80): Promise<StoredWish[]> {
+  try {
+    return await lireVoeuxApprouves(limit);
+  } catch {
+    return [];
+  }
+}
+
+async function lireVoeuxApprouves(limit: number): Promise<StoredWish[]> {
   const lire = (select: string) => {
     const params = new URLSearchParams({
       select,

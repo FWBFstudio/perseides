@@ -249,9 +249,18 @@ export default function WishingSky({
 
       {/* Zone de composition stable : le vœu flotte au-dessus du globe. */}
       <div className="flex min-h-[34dvh] flex-col items-center justify-end px-8 pt-[max(4rem,env(safe-area-inset-top)+2.5rem)] pb-3 text-center">
-        {wishes === null || wishes.length === 0 ? (
+        {/* ⚠️ TROIS ÉTATS, ET NON DEUX. « En attente » et « aucun vœu » étaient
+            confondus : un ciel vide affichait donc son message d'attente pour
+            toujours, ce qui s'est vu en production le 24 août 2026 quand la
+            base est devenue injoignable. Une page qui charge doit finir par
+            dire ce qu'elle a trouvé, même quand elle n'a rien trouvé. */}
+        {wishes === null ? (
           <p className="status-message text-sm tracking-[0.08em] text-muted/70">
             {t.skyListening}
+          </p>
+        ) : wishes.length === 0 ? (
+          <p className="status-message text-sm tracking-[0.08em] text-muted/70">
+            {t.skyEmpty}
           </p>
         ) : (
           current && (
