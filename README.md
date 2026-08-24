@@ -1,5 +1,8 @@
 # Perseides
 
+**Avant toute évolution : [PRODUCT_DOCTRINE.md](PRODUCT_DOCTRINE.md)**, qui fixe le
+périmètre du produit et le test auquel toute fonctionnalité doit répondre.
+
 Application web mobile-first pour trouver le meilleur endroit autour de soi où observer les Perséides, selon les conditions d'observation et l'accessibilité.
 
 ## Stack
