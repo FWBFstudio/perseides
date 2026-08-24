@@ -7,6 +7,7 @@ import {
   translationColumnsAvailable,
 } from "@/lib/wishes/store";
 import { translateWish, translationFor } from "@/lib/wishes/translate";
+import { wishSubmissionOpen } from "@/lib/events/season";
 
 export const runtime = "nodejs";
 
@@ -79,6 +80,25 @@ async function positionToCity(qlat: number, qlon: number): Promise<string | null
  * pays seul (en-tête CDN). L'absence de lieu ne bloque jamais l'envoi.
  */
 export async function POST(request: Request) {
+  /**
+   * ⚠️ LA SAISON FERME LE DÉPÔT, ET C'EST LE SERVEUR QUI LE DIT.
+   *
+   * Le vœu appartient aux Perséides, pas au produit : hors de la période
+   * d'activité, plus aucun vœu n'entre. Voir PRODUCT_DOCTRINE.md.
+   *
+   * Cette règle ne peut pas vivre dans l'interface seule. L'interface cache le
+   * formulaire, ce qui suffit à l'usage normal et ne suffit à rien d'autre :
+   * un appel direct à cette route la contournerait entièrement. La décision est
+   * prise ici, à partir des dates de l'événement, et jamais d'une valeur
+   * envoyée par le client.
+   *
+   * Placé avant la lecture du corps : une requête refusée ne doit déclencher ni
+   * géocodage, ni modération, ni appel à DeepL.
+   */
+  if (!wishSubmissionOpen()) {
+    return NextResponse.json({ error: "season_closed" }, { status: 403 });
+  }
+
   let body: {
     text?: string;
     firstName?: string;

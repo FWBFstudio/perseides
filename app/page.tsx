@@ -9,6 +9,8 @@ import { openGraphFor, SITE_NAME, twitterFor } from "@/lib/site";
 import { CURRENT_SHOWER } from "@/lib/events/showers";
 import type { ShowerPhase } from "@/lib/events/phase";
 import { formatDay, formatNight, showerStatus } from "@/lib/events/phase";
+import type { SeasonState } from "@/lib/events/season";
+import { nextSeasonYear, seasonYear } from "@/lib/events/season";
 
 /**
  * Fuseau de l'utilisateur, déduit de l'en-tête posé par Vercel.
@@ -29,6 +31,22 @@ function readTimeZone(value: string | null): string {
 }
 
 const PHASES = ["upcoming", "rising", "peak", "fading", "ended"] as const;
+
+/**
+ * État de saison tel que l'INTERFACE le montre.
+ *
+ * Dérivé de la phase affichée, et non de l'horloge, pour que `?preview=ended`
+ * ferme aussi les vœux et permette de relire l'écran de fin hors saison.
+ *
+ * ⚠️ Ce n'est pas la règle d'accès. Un dépôt reste refusé ou accepté par
+ * `/api/wishes`, qui décide seul et ne lit rien de ce que le client raconte :
+ * un aperçu ne peut donc pas rouvrir un dépôt fermé.
+ */
+function seasonOfPhase(phase: ShowerPhase): SeasonState {
+  if (phase === "upcoming") return "upcoming";
+  if (phase === "ended") return "ended";
+  return "active";
+}
 
 type Params = { searchParams: Promise<{ preview?: string }> };
 
@@ -136,14 +154,15 @@ export default async function Home({ searchParams }: Params) {
       )}
 
       <div className="text-reveal flex flex-col items-center [animation-delay:1.2s]">
-        {/* La porte qui reste ouverte annonce le geste qui la franchit : elle
-            se place contre lui, pas seule en haut de l'écran. */}
-        {phase === "ended" && (
-          <p className="mb-5 max-w-[20rem] text-[0.95rem] leading-relaxed text-muted">
-            {t.eventEndedInvite}
-          </p>
-        )}
-        <WishActions lang={lang} />
+        {/* Une seule voix sur la fermeture : le bloc des vœux dit lui-même ce
+            qui ferme, ce qui reste et quand cela rouvre. La ligne d'invitation
+            qui vivait ici répétait les deux paragraphes au-dessus. */}
+        <WishActions
+          lang={lang}
+          state={seasonOfPhase(phase)}
+          year={seasonYear()}
+          nextYear={nextSeasonYear()}
+        />
       </div>
 
       <div className="text-reveal [animation-delay:1.4s]">

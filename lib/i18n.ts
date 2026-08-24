@@ -40,8 +40,23 @@ export interface Strings {
     fading: (fin: string) => string;
     ended: string;
   };
-  /** Ce qui reste ouvert une fois la période terminée. */
-  eventEndedInvite: string;
+  /**
+   * FERMETURE DES VŒUX. Le geste appartient aux Perséides : hors saison, il
+   * n'est pas désactivé sans un mot, il est expliqué et remplacé par l'archive.
+   * Le millésime vient des dates de l'événement, jamais d'un littéral.
+   */
+  wishesClosed: {
+    /** Après la saison. */
+    title: string;
+    /** Avant la saison : ils n'ont pas encore ouvert, ils ne sont pas refermés. */
+    notYet: string;
+    /** Après la saison. Les étoiles filantes viennent de partir. */
+    body: (annee: number) => string;
+    /** Avant la saison. Elles approchent : rien ne s'est encore éloigné. */
+    bodyNotYet: (annee: number) => string;
+    archiveCta: (annee: number) => string;
+    comeBack: (annee: number) => string;
+  };
   /**
    * Description de partage et de référencement, par phase. Elle dit où en est
    * l'événement et ce que la page permet de faire : une description figée
@@ -205,7 +220,7 @@ const fr: Strings = {
     rising: "Les Perséides sont de retour",
     peak: "C'est le maximum des Perséides",
     fading: "Le maximum est passé",
-    ended: "Les Perséides 2026 sont terminées",
+    ended: "Les Perséides s'éloignent. Le ciel continue.",
   },
   eventBody: {
     upcoming: (debut, nuitDuMax) =>
@@ -217,9 +232,20 @@ const fr: Strings = {
     peak: "C'est cette nuit qu'elles sont les plus nombreuses.",
     fading: (fin) =>
       `Elles restent actives jusqu'au ${fin}, mais leur activité décroît.`,
-    ended: "Elles reviendront en juillet prochain.",
+    ended:
+      "D'autres moments méritent de lever les yeux. Perseides continuera de t'indiquer ceux qui valent réellement le détour.",
   },
-  eventEndedInvite: "Le ciel des vœux, lui, reste ouvert.",
+  wishesClosed: {
+    title: "Les vœux sont refermés pour cette année.",
+    notYet: "Les vœux rouvriront avec les Perséides.",
+    body: (annee) =>
+      `Les étoiles filantes se sont éloignées, mais les vœux confiés au ciel en ${annee} restent ici.`,
+    bodyNotYet: (annee) =>
+      `En attendant, les vœux confiés au ciel en ${annee} sont toujours là.`,
+    archiveCta: (annee) => `Voir les vœux de ${annee}`,
+    comeBack: (annee) =>
+      `Rendez-vous en août ${annee} pour en confier un nouveau.`,
+  },
   eventMeta: {
     upcoming:
       "Les Perséides arrivent. Perseides te dira où aller pour les voir, et à quelle heure regarder.",
@@ -437,7 +463,7 @@ const en: Strings = {
     rising: "The Perseids are back",
     peak: "The Perseids are at their peak",
     fading: "The peak has passed",
-    ended: "The 2026 Perseids are over",
+    ended: "The Perseids are drifting away. The sky goes on.",
   },
   eventBody: {
     upcoming: (debut, nuitDuMax) =>
@@ -449,9 +475,20 @@ const en: Strings = {
     peak: "Tonight is when they are at their most numerous.",
     fading: (fin) =>
       `They stay active until ${fin}, though their activity is fading.`,
-    ended: "They will be back next July.",
+    ended:
+      "Other moments are worth looking up for. Perseides will keep pointing out the ones that really deserve the trip.",
   },
-  eventEndedInvite: "The wishing sky stays open.",
+  wishesClosed: {
+    title: "Wishes are closed for this year.",
+    notYet: "Wishes will open again with the Perseids.",
+    body: (annee) =>
+      `The shooting stars have moved on, but the wishes given to the sky in ${annee} are still here.`,
+    bodyNotYet: (annee) =>
+      `In the meantime, the wishes given to the sky in ${annee} are still here.`,
+    archiveCta: (annee) => `See the wishes from ${annee}`,
+    comeBack: (annee) =>
+      `Come back in August ${annee} to make a new one.`,
+  },
   eventMeta: {
     upcoming:
       "The Perseids are on their way. Perseides will tell you where to go, and when to look up.",

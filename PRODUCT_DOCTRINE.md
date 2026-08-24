@@ -142,6 +142,17 @@ Hors de la période d'activité :
 Un autre événement pourra un jour recevoir son propre geste, mais seulement s'il existe une
 justification culturelle, émotionnelle ou narrative forte. Par défaut, la réponse est non.
 
+**La fermeture est une règle serveur, pas un affichage.** Cacher le formulaire ne ferme
+rien : un appel direct à l'API le contournerait. La décision se prend à partir des dates de
+l'événement, jamais d'une valeur envoyée par le client.
+
+## Nom du produit
+
+Le produit et l'un de ses événements portent le même nom. C'est assumé pour l'instant.
+
+**Le naming sera réévalué uniquement si l'élargissement du produit provoque une confusion
+utilisateur observée.** Pas avant, et pas sur une intuition.
+
 ## Principes de décision
 
 Ce que le produit optimise, par ordre de priorité : **pertinence, émerveillement,

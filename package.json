@@ -12,7 +12,8 @@
     "check:wishes": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-wishes.mjs",
     "check:event": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-event.mjs",
     "check:meta": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-meta.mjs",
-    "check:analytics": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-analytics.mjs"
+    "check:analytics": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-analytics.mjs",
+    "check:season": "node --experimental-strip-types --no-warnings --import ./scripts/register-alias.mjs scripts/check-season.mjs"
   },
   "dependencies": {
     "@types/three": "^0.185.4",

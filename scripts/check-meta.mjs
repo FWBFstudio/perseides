@@ -59,7 +59,18 @@ await check("aucun tiret cadratin dans les chaînes de l'événement", () => {
       assert.ok(!/[—–]/.test(s.eventTitle[phase]), `${lang}/${phase}`);
     }
     assert.ok(!/[—–]/.test(s.howItWorksShort));
-    assert.ok(!/[—–]/.test(s.eventEndedInvite));
+    // La fermeture des vœux a remplacé l'ancienne ligne d'invitation.
+    const c = s.wishesClosed;
+    for (const texte of [
+      c.title,
+      c.notYet,
+      c.body(2026),
+      c.bodyNotYet(2026),
+      c.archiveCta(2026),
+      c.comeBack(2027),
+    ]) {
+      assert.ok(!/[—–]/.test(texte), `${lang} : ${texte}`);
+    }
   }
 });
 

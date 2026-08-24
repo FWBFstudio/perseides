@@ -13,6 +13,16 @@ import { fileURLToPath } from "node:url";
 const racine = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
 
 export function resolve(specifier, context, nextResolve) {
+  /**
+   * `next/server` n'expose pas de point d'entrée que Node résout seul : le
+   * bundler de Next s'en charge normalement. Un test qui appelle un handler de
+   * route pour de vrai en a pourtant besoin, et pointer le fichier réel coûte
+   * une ligne, là où réécrire le handler dans le test lui ferait perdre toute
+   * valeur de preuve.
+   */
+  if (specifier === "next/server") {
+    return nextResolve("next/server.js", context);
+  }
   if (specifier.startsWith("@/")) {
     // Les imports du projet omettent l'extension : on ajoute .ts si besoin.
     const chemin = resolvePath(racine, specifier.slice(2));
