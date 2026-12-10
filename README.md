@@ -79,10 +79,10 @@ To connect your own test database, copy [.env.example](.env.example) to `.env.lo
 | Variable | Purpose |
 | --- | --- |
 | `SUPABASE_URL` | URL of your Supabase test project |
-| `SUPABASE_ANON_KEY` | Legacy Supabase anon key used by the server, with access determined by the project's table policies |
+| `SUPABASE_SECRET_KEY` | Server-only Supabase secret key for the wishes API |
 | `DEEPL_API_KEY` | Optional key for translating submitted wishes |
 
-The wish store expects a `public.wishes` table with `id`, `text`, `first_name`, `city`, `country_code`, `geo_lat`, `geo_lon`, `status`, and `created_at`. The ID and creation time need database defaults. The core schema belongs to the historical Supabase project. The [checked-in SQL](supabase/migrations/20260814_wish_translations.sql) adds optional translation columns to an existing table. Use a separate test database and keep credentials in local or host environment settings.
+For a fresh test database, run [the wish-store setup](supabase/setup-wishes.sql), then apply [the optional translation migration](supabase/migrations/20260814_wish_translations.sql). The setup grants server-side access and removes direct access for public Data API roles. For an existing deployment, set `SUPABASE_SECRET_KEY`, redeploy, and verify wish reads with that key before applying the setup SQL. `SUPABASE_ANON_KEY` is a compatibility fallback during the transition. Keep credentials in local or host environment settings.
 
 ### Checks
 
