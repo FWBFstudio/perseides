@@ -112,6 +112,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid" }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "invalid" }, { status: 400 });
+  }
+
   const text = sanitizeWish(String(body.text ?? ""), WISH_MAX_LENGTH);
   const firstName = sanitizeWish(String(body.firstName ?? ""), NAME_MAX_LENGTH);
   if (text.length < 2 || firstName.length < 1) {

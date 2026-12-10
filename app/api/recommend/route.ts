@@ -13,6 +13,7 @@ import {
 } from "@/lib/providers/weather";
 import { darknessFactor, localDate, moonForNight } from "@/lib/providers/moon";
 import { CURRENT_SHOWER } from "@/lib/events/showers";
+import { debugSurfacesEnabled } from "@/lib/debug";
 import { radiantState } from "@/lib/astro/radiant";
 import { lightScoreOf } from "@/lib/scoring";
 import {
@@ -44,7 +45,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Requête invalide" }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Requête invalide" }, { status: 400 });
+  }
+
   const { lat, lon } = body;
+  const debug = debugSurfacesEnabled();
+  const moonDate = debug && typeof body.moonDate === "string" ? body.moonDate : null;
   if (
     typeof lat !== "number" ||
     typeof lon !== "number" ||
@@ -69,16 +76,15 @@ export async function POST(request: Request) {
   // Lune : calculée une fois à la position utilisateur (variation négligeable
   // sur ≤ 50 km), sur les heures réelles de la fenêtre nocturne.
   let moonHourTimes = weathers[0]?.hours.map((h) => h.time) ?? [];
-  if (body.moonDate && /^\d{4}-\d{2}-\d{2}$/.test(body.moonDate)) {
-    const base = new Date(`${body.moonDate}T12:00:00Z`);
-    const next = new Date(base.getTime() + 24 * 3600 * 1000)
-      .toISOString()
-      .slice(0, 10);
-    moonHourTimes = moonHourTimes.map((t) => {
-      const hour = t.slice(11, 13);
-      const day = hour >= "12" ? body.moonDate! : next;
-      return `${day}T${t.slice(11)}`;
-    });
+  if (moonDate && /^\d{4}-\d{2}-\d{2}$/.test(moonDate)) {
+    const timestamp = Date.parse(`${moonDate}T12:00:00Z`);
+    if (Number.isFinite(timestamp)) {
+      const next = new Date(timestamp + 24 * 3600 * 1000).toISOString().slice(0, 10);
+      moonHourTimes = moonHourTimes.map((t) => {
+        const day = t.slice(11, 13) >= "12" ? moonDate : next;
+        return `${day}T${t.slice(11)}`;
+      });
+    }
   }
   const moon = moonForNight(lat, lon, moonHourTimes, zone.utcOffsetSeconds, zone.timeZone);
 
@@ -232,7 +238,7 @@ export async function POST(request: Request) {
   // MODE DIAGNOSTIC. Sur demande explicite seulement (`debug: true` dans le
   // corps), pour comparer deux analyses qui devraient être identiques. Rien
   // n'est ajouté à la réponse normale, et aucune clé ni secret n'y figure.
-  if (body.debug === true) {
+  if (debug && body.debug === true) {
     const accessible = routeAccess.access.filter((a, i) => i > 0 && isReachable(a));
     return NextResponse.json({
       ...response,
@@ -242,7 +248,7 @@ export async function POST(request: Request) {
           env: process.env.VERCEL_ENV ?? "development",
           region: process.env.VERCEL_REGION ?? "local",
         },
-        input: { lat, lon, moonDate: body.moonDate ?? null },
+        input: { lat, lon, moonDate },
         analyzedAt: new Date().toISOString(),
         timezone: "Europe/Paris",
         shower: CURRENT_SHOWER.id,
