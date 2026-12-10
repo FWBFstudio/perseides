@@ -327,4 +327,31 @@ await check("un schéma réparé est détecté sans redéploiement", async () =>
   }
 });
 
+await check("la clé Supabase moderne est envoyée uniquement dans apikey", async () => {
+  const priorUrl = process.env.SUPABASE_URL;
+  const priorKey = process.env.SUPABASE_SECRET_KEY;
+  const priorFetch = globalThis.fetch;
+  try {
+    process.env.SUPABASE_URL = "https://exemple.invalid";
+    process.env.SUPABASE_SECRET_KEY = "sb_secret_fixture";
+    const { listApprovedWishes } = await import("../lib/wishes/store.ts?test=secret-key");
+    let headers;
+    globalThis.fetch = (_, init) => {
+      headers = new Headers(init.headers);
+      return Promise.resolve(new Response(JSON.stringify([{ id: "fixture" }])));
+    };
+
+    const wishes = await listApprovedWishes(1);
+    assert.equal(wishes.length, 1);
+    assert.equal(headers?.get("apikey"), "sb_secret_fixture");
+    assert.equal(headers?.get("authorization"), null);
+  } finally {
+    if (priorUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = priorUrl;
+    if (priorKey === undefined) delete process.env.SUPABASE_SECRET_KEY;
+    else process.env.SUPABASE_SECRET_KEY = priorKey;
+    globalThis.fetch = priorFetch;
+  }
+});
+
 console.log(`\n${passed} vérifications passées.\n`);

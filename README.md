@@ -73,10 +73,12 @@ The home page, finder and explanatory pages can run without Supabase. To connect
 | Variable | Use |
 | --- | --- |
 | `SUPABASE_URL` | Development Supabase project URL. |
-| `SUPABASE_ANON_KEY` | Server-side Supabase REST client key for the wishes feature. |
+| `SUPABASE_SECRET_KEY` | Server-only Supabase secret key for the wishes API. |
 | `DEEPL_API_KEY` | Optional server-side key for translating new wishes. |
 
-The wishes integration expects an existing `public.wishes` table. The checked-in [translation migration](supabase/migrations/20260814_wish_translations.sql) extends that table. With no Supabase connection, the archive renders without entries.
+For a fresh test database, run [the wish-store setup](supabase/setup-wishes.sql), then apply [the optional translation migration](supabase/migrations/20260814_wish_translations.sql). With no Supabase connection, the archive renders without entries.
+
+For an existing deployment, set `SUPABASE_SECRET_KEY`, redeploy, and verify wish reads with that key before applying the setup SQL. The setup removes direct access for public Data API roles while preserving existing wishes. `SUPABASE_ANON_KEY` remains a compatibility fallback during the transition.
 
 ## Verification
 

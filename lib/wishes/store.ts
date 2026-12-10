@@ -1,8 +1,8 @@
 /**
  * Accès aux vœux — Supabase (PostgREST) via l'API REST, clés côté serveur
- * uniquement. Les routes Next sont la seule porte d'entrée : la clé anon
- * n'est jamais envoyée au client, et la RLS n'expose en lecture que les vœux
- * `approved`.
+ * uniquement. La route Next filtre les lectures sur le statut `approved` et
+ * valide les soumissions. L'installation recommandée retire l'accès direct
+ * à la table aux rôles publics (voir supabase/setup-wishes.sql).
  */
 
 export interface StoredWish {
@@ -22,13 +22,15 @@ export interface StoredWish {
 }
 
 const URL = process.env.SUPABASE_URL;
-const KEY = process.env.SUPABASE_ANON_KEY;
+const KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_ANON_KEY;
 
 function headers(): Record<string, string> {
   if (!URL || !KEY) throw new Error("Supabase non configuré");
   return {
     apikey: KEY,
-    Authorization: `Bearer ${KEY}`,
+    // Les clés Supabase modernes passent par apikey. Seules les clés JWT
+    // historiques sont envoyées également comme Bearer.
+    ...(!KEY.startsWith("sb_") && { Authorization: `Bearer ${KEY}` }),
     "Content-Type": "application/json",
   };
 }

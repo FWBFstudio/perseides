@@ -112,6 +112,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid" }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "invalid" }, { status: 400 });
+  }
+
   const text = sanitizeWish(String(body.text ?? ""), WISH_MAX_LENGTH);
   const firstName = sanitizeWish(String(body.firstName ?? ""), NAME_MAX_LENGTH);
   if (text.length < 2 || firstName.length < 1) {
@@ -148,11 +152,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ id: null });
   }
 
-  // Traduction avant insertion, et non après. Le rôle anonyme n'a pas de droit
-  // d'écriture en mise à jour, et lui en accorder un pour ce seul besoin
-  // ouvrirait la modification de n'importe quel vœu. Un vœu n'est donc jamais
-  // visible sans ses traductions. En cas d'échec de DeepL, l'insertion se fait
-  // sans elles : le vœu part toujours.
+  // La traduction est jointe à l'insertion pour éviter une seconde écriture.
+  // En cas d'échec de DeepL, le texte original reste enregistrable.
   // Inutile de traduire si la base ne sait pas encore stocker le résultat :
   // le quota DeepL serait dépensé pour rien.
   const translation = translationColumnsAvailable()
