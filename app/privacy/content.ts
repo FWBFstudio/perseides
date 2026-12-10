@@ -29,7 +29,7 @@ export const PRIVACY_CONTENT: Record<Lang, PrivacyContent> = {
         title: "Ce que Perseides utilise pour recommander un spot",
         paragraphs: [
           "Les recommandations combinent des prévisions météo (Open-Meteo), la pollution lumineuse (Light Pollution Atlas 2025, données satellite VIIRS), les éphémérides lunaires, des lieux publics OpenStreetMap et des temps de trajet estimés (OSRM).",
-          "Ta position sert uniquement au calcul, au moment où tu la demandes. Elle n'est ni stockée ni journalisée par Perseides, et aucun historique de localisation n'existe.",
+          "Ta position sert au calcul demandé, qui transmet les coordonnées nécessaires à ses fournisseurs de météo et d'itinéraires. Perseides garde le dernier résultat et sa position dans le stockage de session de ton navigateur pour les retrouver après un rafraîchissement. L'application n'enregistre pas d'historique de localisation côté serveur.",
         ],
       },
       {
@@ -37,7 +37,7 @@ export const PRIVACY_CONTENT: Record<Lang, PrivacyContent> = {
         paragraphs: [
           "Ton prénom et ton vœu sont visibles publiquement dans le ciel des vœux. Rien d'autre n'est demandé : pas de compte, pas d'email, pas d'identité vérifiée.",
           "La ville éventuellement affichée est approximative. Elle vient soit d'une ville que tu as saisie toi-même, soit d'une position volontairement dégradée (environ 50 km de précision). Aucune position GPS précise n'est publiée ni conservée avec un vœu.",
-          "Lorsqu'un vœu est écrit dans une autre langue que le français ou l'anglais, son texte est envoyé à DeepL pour en produire une traduction. Cette traduction est calculée une seule fois, à l'envoi, et conservée avec le vœu. Le texte original n'est jamais remplacé.",
+          "Lorsque la traduction est configurée, le texte du vœu est envoyé à DeepL pour détecter sa langue et fournir les traductions utiles en français ou en anglais. Cette traduction est calculée une seule fois, à l'envoi, et conservée avec le vœu. Le texte original n'est jamais remplacé.",
         ],
       },
       {
@@ -75,7 +75,7 @@ export const PRIVACY_CONTENT: Record<Lang, PrivacyContent> = {
         title: "What Perseides uses to recommend a spot",
         paragraphs: [
           "Recommendations combine weather forecasts (Open-Meteo), light pollution (Light Pollution Atlas 2025, VIIRS satellite data), lunar ephemerides, public places from OpenStreetMap and estimated driving times (OSRM).",
-          "Your position is used only for the calculation, at the moment you request it. Perseides does not store or log it, and no location history exists.",
+          "Your position is used for the calculation you request, which sends the necessary coordinates to the weather and routing providers. Perseides keeps the latest result and its starting position in your browser’s session storage so it can restore them after a refresh. The app does not keep a server-side location history.",
         ],
       },
       {
@@ -83,7 +83,7 @@ export const PRIVACY_CONTENT: Record<Lang, PrivacyContent> = {
         paragraphs: [
           "Your first name and your wish are publicly visible in the wishing sky. Nothing else is asked: no account, no email, no verified identity.",
           "Any city shown is approximate. It comes either from a city you typed yourself, or from a deliberately coarsened position (about 50 km precision). No precise GPS position is ever published or stored with a wish.",
-          "When a wish is written in a language other than French or English, its text is sent to DeepL to produce a translation. That translation is computed once, when the wish is sent, and stored alongside it. The original text is never replaced.",
+          "When translation is configured, the wish text is sent to DeepL to detect its language and provide useful French or English translations. That translation is computed once, when the wish is sent, and stored alongside it. The original text is never replaced.",
         ],
       },
       {

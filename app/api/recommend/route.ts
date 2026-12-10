@@ -13,6 +13,7 @@ import {
 } from "@/lib/providers/weather";
 import { darknessFactor, localDate, moonForNight } from "@/lib/providers/moon";
 import { CURRENT_SHOWER } from "@/lib/events/showers";
+import { debugSurfacesEnabled } from "@/lib/debug";
 import { radiantState } from "@/lib/astro/radiant";
 import { lightScoreOf } from "@/lib/scoring";
 import {
@@ -44,7 +45,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Requête invalide" }, { status: 400 });
   }
 
+  if (body === null || typeof body !== "object") {
+    return NextResponse.json({ error: "Requête invalide" }, { status: 400 });
+  }
+
   const { lat, lon } = body;
+  const diagnosticsEnabled = debugSurfacesEnabled();
   if (
     typeof lat !== "number" ||
     typeof lon !== "number" ||
@@ -69,7 +75,12 @@ export async function POST(request: Request) {
   // Lune : calculée une fois à la position utilisateur (variation négligeable
   // sur ≤ 50 km), sur les heures réelles de la fenêtre nocturne.
   let moonHourTimes = weathers[0]?.hours.map((h) => h.time) ?? [];
-  if (body.moonDate && /^\d{4}-\d{2}-\d{2}$/.test(body.moonDate)) {
+  if (
+    diagnosticsEnabled &&
+    typeof body.moonDate === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(body.moonDate) &&
+    Number.isFinite(Date.parse(`${body.moonDate}T12:00:00Z`))
+  ) {
     const base = new Date(`${body.moonDate}T12:00:00Z`);
     const next = new Date(base.getTime() + 24 * 3600 * 1000)
       .toISOString()
@@ -232,7 +243,7 @@ export async function POST(request: Request) {
   // MODE DIAGNOSTIC. Sur demande explicite seulement (`debug: true` dans le
   // corps), pour comparer deux analyses qui devraient être identiques. Rien
   // n'est ajouté à la réponse normale, et aucune clé ni secret n'y figure.
-  if (body.debug === true) {
+  if (diagnosticsEnabled && body.debug === true) {
     const accessible = routeAccess.access.filter((a, i) => i > 0 && isReachable(a));
     return NextResponse.json({
       ...response,
